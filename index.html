@@ -1,0 +1,3490 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CurioVoyage Convivial v7.16 — Explorateur touristique</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <style>
+        :root {
+            --primary: #176b58;
+            --primary-dark: #114c3e;
+            --primary-light: #e6f4ed;
+            --resto: #b45309;
+            --resto-dark: #78350f;
+            --resto-light: #fef3c7;
+            --sleep: #1d4ed8;
+            --sleep-dark: #1e3a8a;
+            --sleep-light: #dbeafe;
+            --success: #059669;
+            --success-dark: #047857;
+            --bg: #f1f5f9;
+            --card: #ffffff;
+            --text: #0f172a;
+            --muted: #64748b;
+            --border: #cbd5e1;
+            --chatgpt: #10a37f;
+            --gemini: #4f46e5;
+            --google: #ea4335;
+        }
+        * {
+            box-sizing: border-box;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        }
+        body {
+            background: var(--bg);
+            color: var(--text);
+            margin: 0;
+            padding: 16px;
+            display: flex;
+            justify-content: center;
+        }
+        .app {
+            width: 100%;
+            max-width: 760px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+        .panel {
+            background: var(--card);
+            border-radius: 18px;
+            padding: 20px;
+            box-shadow: 0 4px 18px rgba(15, 23, 42, 0.06);
+        }
+        header {
+            text-align: center;
+            background: linear-gradient(135deg, #123b35 0%, #1f6f5c 60%, #b45309 140%);
+            color: #fff;
+            padding: 20px 16px;
+            border-radius: 15px;
+            margin-bottom: 16px;
+        }
+        h1 {
+            font-size: 1.55rem;
+            margin: 0;
+            color: #fff;
+        }
+        .subtitle {
+            margin: 6px 0 0;
+            font-size: 0.9rem;
+            color: #ecfdf5;
+        }
+
+        /* Sélecteur de mode principal ultra-convivial */
+        .mode-switcher {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 6px;
+            background: #e2e8f0;
+            padding: 6px;
+            border-radius: 14px;
+            margin-bottom: 16px;
+        }
+        @media (max-width: 640px) {
+            .mode-switcher { grid-template-columns: repeat(2, 1fr); }
+        }
+        @media (max-width: 400px) {
+            .mode-switcher { grid-template-columns: 1fr; }
+        }
+        .mode-btn {
+            border: none;
+            border-radius: 10px;
+            padding: 11px 10px;
+            font-size: 0.9rem;
+            font-weight: 800;
+            cursor: pointer;
+            background: transparent;
+            color: #334155;
+            transition: all 0.16s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+        }
+        .mode-btn.active.mode-explore {
+            background: var(--primary);
+            color: #fff;
+            box-shadow: 0 2px 8px rgba(23, 107, 88, 0.28);
+        }
+        .mode-btn.active.mode-resto {
+            background: var(--resto);
+            color: #fff;
+            box-shadow: 0 2px 8px rgba(180, 83, 9, 0.28);
+        }
+        .mode-btn.active.mode-sleep {
+            background: var(--sleep);
+            color: #fff;
+            box-shadow: 0 2px 8px rgba(29, 78, 216, 0.28);
+        }
+        .mode-btn.active.mode-combo {
+            background: linear-gradient(135deg, #176b58, #b45309);
+            color: #fff;
+            box-shadow: 0 2px 10px rgba(15, 23, 42, 0.25);
+        }
+
+        .section {
+            margin-bottom: 15px;
+        }
+        label {
+            display: block;
+            font-weight: 700;
+            font-size: 0.92rem;
+            margin-bottom: 6px;
+        }
+        .loc-group {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        .loc-group input[type="text"] {
+            flex: 1 1 200px;
+        }
+        input[type="text"], select, textarea {
+            width: 100%;
+            padding: 11px 12px;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            font-size: 0.96rem;
+            background: #fff;
+            color: var(--text);
+        }
+        input[type="text"]:focus, select:focus, textarea:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(23, 107, 88, 0.15);
+        }
+        .btn-gps {
+            background: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            padding: 0 14px;
+            height: 42px;
+            font-size: 1.15rem;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+        .btn-gps:active { background: var(--primary-dark); }
+        .btn-fav-loc {
+            background: #fff;
+            color: #334155;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 0 12px;
+            height: 42px;
+            font-size: 0.84rem;
+            font-weight: 700;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+        .btn-fav-loc:hover { background: #f8fafc; }
+
+        .quick-places {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-top: 8px;
+            align-items: center;
+        }
+        .quick-label {
+            font-size: 0.78rem;
+            color: var(--muted);
+            font-weight: 700;
+        }
+        .place-pill {
+            background: #f8fafc;
+            border: 1px solid #cbd5e1;
+            border-radius: 999px;
+            padding: 4px 10px;
+            font-size: 0.78rem;
+            font-weight: 600;
+            color: #1e293b;
+            cursor: pointer;
+        }
+        .place-pill:hover {
+            background: #e2e8f0;
+        }
+
+        .status-gps {
+            font-size: 0.83rem;
+            color: var(--muted);
+            margin-top: 6px;
+            min-height: 18px;
+        }
+        .gps-city-found {
+            color: #dc2626;
+            font-weight: 900;
+            font-size: 0.96rem;
+            background: #fef2f2;
+            border: 1.5px solid #fca5a5;
+            padding: 2px 8px;
+            border-radius: 6px;
+            display: inline-block;
+        }
+        input.gps-input-found {
+            color: #dc2626 !important;
+            font-weight: 900 !important;
+            border-color: #ef4444 !important;
+            background: #fef2f2 !important;
+        }
+
+        .grid-3 {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+        }
+        @media (max-width: 560px) {
+            .grid-3 { grid-template-columns: 1fr; }
+        }
+
+        .sub-panel {
+            border-radius: 14px;
+            padding: 14px;
+            margin-bottom: 15px;
+        }
+        .theme-box {
+            background: #f4fbf7;
+            border: 1px solid #c7e5d6;
+        }
+        .resto-box {
+            background: #fffbeb;
+            border: 1px solid #fde68a;
+        }
+        .sleep-box {
+            background: #eff6ff;
+            border: 1px solid #bfdbfe;
+        }
+        .box-title-sleep {
+            font-weight: 800;
+            font-size: 0.94rem;
+            color: #1e40af;
+        }
+        .sleep-chip {
+            background: #ffffff;
+            border: 1px solid #93c5fd;
+            border-radius: 999px;
+            padding: 7px 12px;
+            font-size: 0.84rem;
+            font-weight: 600;
+            cursor: pointer;
+            color: #1e3a8a;
+            transition: all 0.15s;
+        }
+        .sleep-chip:hover { background: #dbeafe; }
+        .sleep-chip.active {
+            background: var(--sleep);
+            color: #fff;
+            border-color: var(--sleep);
+            box-shadow: 0 2px 8px rgba(29, 78, 216, 0.22);
+        }
+        .btn-sleep-eco {
+            width: 100%;
+            padding: 14px;
+            border: none;
+            border-radius: 12px;
+            background: linear-gradient(135deg, #0284c7, #1d4ed8);
+            color: #fff;
+            font-size: 1.02rem;
+            font-weight: 800;
+            cursor: pointer;
+            margin-top: 10px;
+            box-shadow: 0 3px 12px rgba(29, 78, 216, 0.24);
+        }
+        .btn-sleep-eco:active { transform: scale(0.99); }
+        .btn-sleep-gite {
+            width: 100%;
+            padding: 14px;
+            border: none;
+            border-radius: 12px;
+            background: linear-gradient(135deg, #1d4ed8, #1e3a8a);
+            color: #fff;
+            font-size: 1.02rem;
+            font-weight: 800;
+            cursor: pointer;
+            margin-top: 10px;
+            box-shadow: 0 3px 12px rgba(30, 58, 138, 0.24);
+        }
+        .btn-sleep-gite:active { transform: scale(0.99); }
+        .place-tag.sleep-badge {
+            background: #dbeafe;
+            color: #1e40af;
+        }
+        .combo-box {
+            background: linear-gradient(135deg, #f0fdf4, #fffbeb);
+            border: 1px solid #bbf7d0;
+        }
+
+        .box-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+        .box-title-explore {
+            font-weight: 800;
+            font-size: 0.94rem;
+            color: #134e40;
+        }
+        .box-title-resto {
+            font-weight: 800;
+            font-size: 0.94rem;
+            color: #92400e;
+        }
+        .btn-reset {
+            background: #e2e8f0;
+            color: #334155;
+            border: none;
+            border-radius: 999px;
+            padding: 5px 11px;
+            font-size: 0.78rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .btn-reset:hover {
+            background: #cbd5e1;
+        }
+
+        .chips-grid {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        .theme-category {
+            display: block;
+            width: 100%;
+            margin: 9px 0;
+            padding: 0;
+            background: rgba(255,255,255,0.82);
+            border: 1px solid #c9dfd3;
+            border-radius: 12px;
+            overflow: hidden;
+        }
+        .theme-category-title {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 14px 12px;
+            color: #174f40;
+            font-size: 0.96rem;
+            line-height: 1.35;
+            font-weight: 750;
+            cursor: pointer;
+            list-style: none;
+        }
+        .theme-category-title::-webkit-details-marker { display: none; }
+        .theme-category-title::after {
+            content: '＋';
+            flex: 0 0 auto;
+            font-size: 1.15rem;
+            color: #28765b;
+        }
+        .theme-category[open] .theme-category-title::after { content: '−'; }
+        .theme-category[open] .theme-category-title { border-bottom: 1px solid #d5e8dd; }
+        .theme-category > .theme-category-desc,
+        .theme-category > .theme-subchips { margin: 10px 12px; }
+        .theme-category > .theme-subchips { padding-bottom: 10px; }
+        .theme-category-desc {
+            margin: 0 0 10px;
+            color: #587267;
+            font-size: 0.8rem;
+            line-height: 1.4;
+        }
+        .theme-subchips { gap: 7px; }
+        .theme-subchips .chip { max-width: 100%; text-align: left; }
+        .chip {
+            background: #ffffff;
+            border: 1px solid #bfd9cc;
+            border-radius: 999px;
+            padding: 7px 12px;
+            font-size: 0.84rem;
+            font-weight: 600;
+            cursor: pointer;
+            color: #17332f;
+            transition: all 0.15s;
+        }
+        .chip:hover { background: #e6f4ed; }
+        .chip.active {
+            background: var(--primary);
+            color: #fff;
+            border-color: var(--primary);
+            box-shadow: 0 2px 8px rgba(23, 107, 88, 0.22);
+        }
+        .is-searching-badge {
+            display: inline-block;
+            margin-left: 5px;
+            animation: cvHourglass 1.5s ease-in-out infinite;
+        }
+        .map-loading-banner {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 14px;
+            margin-bottom: 10px;
+            border-radius: 10px;
+            background: #fef3c7;
+            border: 1.5px solid #f59e0b;
+            color: #92400e;
+            font-weight: 800;
+            font-size: 0.92rem;
+        }
+
+        .resto-chip {
+            background: #ffffff;
+            border: 1px solid #fcd34d;
+            border-radius: 999px;
+            padding: 7px 12px;
+            font-size: 0.84rem;
+            font-weight: 600;
+            cursor: pointer;
+            color: #78350f;
+            transition: all 0.15s;
+        }
+        .resto-chip:hover { background: #fef3c7; }
+        .resto-chip.active {
+            background: var(--resto);
+            color: #fff;
+            border-color: var(--resto);
+            box-shadow: 0 2px 8px rgba(180, 83, 9, 0.22);
+        }
+
+        /* Barre d'action principale (Carte + Réinitialiser) */
+        .primary-actions-row {
+            display: flex;
+            gap: 10px;
+            margin-top: 4px;
+        }
+        @media (max-width: 560px) {
+            .primary-actions-row { flex-direction: column; }
+        }
+        .btn-search-local {
+            flex: 1 1 auto;
+            padding: 14px;
+            border: none;
+            border-radius: 12px;
+            background: var(--success);
+            color: #fff;
+            font-size: 1.02rem;
+            font-weight: 800;
+            cursor: pointer;
+            box-shadow: 0 3px 10px rgba(5, 150, 105, 0.25);
+        }
+        .btn-search-local:active { background: var(--success-dark); transform: scale(0.99); }
+
+        .btn-reset-all {
+            flex: 0 0 auto;
+            padding: 14px 16px;
+            border: 1px solid #cbd5e1;
+            border-radius: 12px;
+            background: #f8fafc;
+            color: #334155;
+            font-size: 0.94rem;
+            font-weight: 800;
+            cursor: pointer;
+            transition: background 0.15s;
+        }
+        .btn-reset-all:hover {
+            background: #e2e8f0;
+            color: #0f172a;
+        }
+        .btn-reset-all:active { transform: scale(0.99); }
+
+        .btn-pepites {
+            width: 100%;
+            padding: 14px;
+            border: none;
+            border-radius: 12px;
+            background: linear-gradient(135deg, #7c3aed, #4f46e5);
+            color: #fff;
+            font-size: 1.02rem;
+            font-weight: 800;
+            cursor: pointer;
+            margin-top: 10px;
+            box-shadow: 0 3px 12px rgba(79, 70, 229, 0.24);
+        }
+        .btn-pepites:active { transform: scale(0.99); }
+
+        .btn-insolite {
+            width: 100%;
+            padding: 14px;
+            border: none;
+            border-radius: 12px;
+            background: linear-gradient(135deg, #d97706, #b45309);
+            color: #fff;
+            font-size: 1.02rem;
+            font-weight: 800;
+            cursor: pointer;
+            margin-top: 10px;
+            box-shadow: 0 3px 12px rgba(180, 83, 9, 0.24);
+        }
+        .btn-insolite:active { transform: scale(0.99); }
+
+        .btn-patrimoine {
+            width: 100%;
+            padding: 14px;
+            border: none;
+            border-radius: 12px;
+            background: linear-gradient(135deg, #0f766e, #115e59);
+            color: #fff;
+            font-size: 1.02rem;
+            font-weight: 800;
+            cursor: pointer;
+            margin-top: 10px;
+            box-shadow: 0 3px 12px rgba(15, 118, 110, 0.24);
+        }
+        .btn-patrimoine:active { transform: scale(0.99); }
+
+        .btn-plat-jour {
+            width: 100%;
+            padding: 14px;
+            border: none;
+            border-radius: 12px;
+            background: linear-gradient(135deg, #ea580c, #c2410c);
+            color: #fff;
+            font-size: 1.02rem;
+            font-weight: 800;
+            cursor: pointer;
+            margin-top: 10px;
+            box-shadow: 0 3px 12px rgba(194, 65, 12, 0.22);
+        }
+        .btn-plat-jour:active { transform: scale(0.99); }
+
+        .btn-volonte {
+            width: 100%;
+            padding: 14px;
+            border: none;
+            border-radius: 12px;
+            background: linear-gradient(135deg, #92400e, #78350f);
+            color: #fff;
+            font-size: 1.02rem;
+            font-weight: 800;
+            cursor: pointer;
+            margin-top: 10px;
+            box-shadow: 0 3px 12px rgba(120, 53, 15, 0.22);
+        }
+        .btn-volonte:active { transform: scale(0.99); }
+
+        .btn-combo {
+            width: 100%;
+            padding: 15px;
+            border: none;
+            border-radius: 12px;
+            background: linear-gradient(135deg, #115e59, #b45309);
+            color: #fff;
+            font-size: 1.04rem;
+            font-weight: 800;
+            cursor: pointer;
+            margin-top: 10px;
+            box-shadow: 0 4px 14px rgba(15, 23, 42, 0.22);
+        }
+        .btn-combo:active { transform: scale(0.99); }
+
+        .btn-note {
+            margin: 6px 2px 0;
+            color: var(--muted);
+            font-size: 0.8rem;
+            line-height: 1.38;
+            text-align: center;
+        }
+
+        details {
+            margin-top: 14px;
+            border-top: 1px solid #e2e8f0;
+            padding-top: 12px;
+        }
+        summary {
+            cursor: pointer;
+            font-weight: 700;
+            font-size: 0.9rem;
+            color: var(--muted);
+        }
+        textarea {
+            resize: vertical;
+            min-height: 110px;
+            font-size: 0.88rem;
+            line-height: 1.4;
+            background: #f8fafc;
+            margin-top: 8px;
+        }
+        .external-actions {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+            margin-top: 10px;
+        }
+        @media (max-width: 540px) {
+            .external-actions { grid-template-columns: 1fr; }
+        }
+        .btn-ext {
+            padding: 10px 12px;
+            border: none;
+            border-radius: 10px;
+            color: #fff;
+            font-size: 0.9rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .btn-chatgpt { background: var(--chatgpt); }
+        .btn-gemini { background: var(--gemini); }
+        .btn-google { background: var(--google); }
+
+        .results-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+        .results-title {
+            font-size: 1.1rem;
+            font-weight: 800;
+            margin: 0;
+        }
+        .badge-count {
+            background: #d1fae5;
+            color: var(--primary-dark);
+            padding: 4px 11px;
+            border-radius: 20px;
+            font-size: 0.83rem;
+            font-weight: 800;
+        }
+        .place-list {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .place-card {
+            border: 1px solid #e2e8f0;
+            border-radius: 13px;
+            padding: 14px;
+            background: #ffffff;
+            transition: border-color 0.2s;
+        }
+        .place-card:hover { border-color: var(--primary); }
+        .place-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 10px;
+        }
+        .place-name {
+            font-size: 1.05rem;
+            font-weight: 800;
+            margin: 0;
+            color: var(--text);
+        }
+        .place-dist {
+            background: #17332f;
+            color: #fff;
+            font-size: 0.8rem;
+            font-weight: 700;
+            padding: 3px 9px;
+            border-radius: 8px;
+            white-space: nowrap;
+        }
+        .place-tag {
+            display: inline-block;
+            margin-top: 6px;
+            font-size: 0.81rem;
+            background: #ecfdf5;
+            color: var(--success-dark);
+            padding: 3px 9px;
+            border-radius: 999px;
+            font-weight: 700;
+        }
+        .place-tag.resto-badge {
+            background: #fef3c7;
+            color: #92400e;
+        }
+        .place-meta {
+            margin-top: 8px;
+            font-size: 0.88rem;
+            color: #334155;
+            line-height: 1.45;
+        }
+        .place-links {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 10px;
+            padding-top: 10px;
+            border-top: 1px dashed #e2e8f0;
+            font-size: 0.86rem;
+        }
+        .place-links a {
+            color: var(--primary-dark);
+            text-decoration: none;
+            font-weight: 700;
+        }
+        .place-links a:hover { text-decoration: underline; }
+        .fallback-box {
+            border: 1px solid #fde68a;
+            background: #fffbeb;
+            border-radius: 12px;
+            padding: 14px;
+            line-height: 1.5;
+            font-size: 0.9rem;
+            color: #334155;
+        }
+        .fallback-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-top: 12px;
+        }
+        @media (max-width: 500px) {
+            .fallback-grid { grid-template-columns: 1fr; }
+        }
+        .btn-fallback {
+            padding: 10px 12px;
+            border: none;
+            border-radius: 10px;
+            color: #fff;
+            font-weight: 700;
+            font-size: 0.88rem;
+            cursor: pointer;
+            text-align: center;
+        }
+        .btn-maps { background: #1d4ed8; }
+        .empty-state {
+            text-align: center;
+            padding: 24px 12px;
+            color: var(--muted);
+            font-size: 0.94rem;
+            line-height: 1.5;
+        }
+        .hidden { display: none !important; }
+        .toast {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #0f172a;
+            color: #fff;
+            padding: 12px 20px;
+            border-radius: 30px;
+            font-size: 0.9rem;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s;
+            z-index: 1000;
+            text-align: center;
+            max-width: 90%;
+        }
+        .toast.show { opacity: 1; }
+
+        /* Carte interactive GPS + Thème */
+        .map-wrapper-card {
+            background: #ffffff;
+            border: 1.5px solid #cbd5e1;
+            border-radius: 14px;
+            padding: 12px;
+            margin-bottom: 14px;
+            box-shadow: 0 3px 12px rgba(15, 23, 42, 0.06);
+        }
+        .map-header-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 8px;
+        }
+        .map-title-text {
+            font-weight: 800;
+            font-size: 0.96rem;
+            color: #0f172a;
+        }
+        .map-legend {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            font-size: 0.78rem;
+            font-weight: 700;
+            color: #334155;
+            margin-bottom: 8px;
+        }
+        .legend-dot {
+            display: inline-block;
+            width: 11px;
+            height: 11px;
+            border-radius: 50%;
+            margin-right: 4px;
+            vertical-align: middle;
+        }
+        .dot-gps { background: #dc2626; border: 2px solid #fff; box-shadow: 0 0 0 1px #dc2626; }
+        .dot-spot { background: #176b58; border: 2px solid #fff; box-shadow: 0 0 0 1px #176b58; }
+        #leafletMapCanvas {
+            width: 100%;
+            height: 360px;
+            border-radius: 12px;
+            border: 1px solid #cbd5e1;
+            z-index: 1;
+            background: #e2e8f0;
+        }
+        @media (max-width: 560px) {
+            #leafletMapCanvas { height: 300px; }
+        }
+        .map-note {
+            margin-top: 7px;
+            font-size: 0.79rem;
+            color: var(--muted);
+            line-height: 1.35;
+        }
+        .btn-focus-map {
+            background: #eff6ff;
+            color: #1d4ed8;
+            border: 1px solid #93c5fd;
+            border-radius: 8px;
+            padding: 4px 9px;
+            font-size: 0.78rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .btn-focus-map:hover { background: #dbeafe; }
+
+        /* Marqueurs carte : Icône + Nom + Distance */
+        .spot-pin-custom {
+            background: transparent !important;
+            border: none !important;
+        }
+        .spot-pin-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            height: 28px;
+            padding: 0 9px;
+            border-radius: 999px;
+            background: #ffffff;
+            color: #0f172a;
+            font-weight: 800;
+            font-size: 11.5px;
+            border: 2px solid #176b58;
+            box-shadow: 0 2px 7px rgba(0, 0, 0, 0.28);
+            white-space: nowrap;
+            transform: translate(-50%, -50%);
+        }
+        .spot-pin-dist {
+            background: #176b58;
+            color: #ffffff;
+            padding: 1px 6px;
+            border-radius: 999px;
+            font-size: 10.5px;
+            font-weight: 800;
+        }
+
+        @keyframes cvSpin { to { transform: rotate(360deg); } }
+        @keyframes cvHourglass {
+            0%, 40% { transform: rotate(0deg); }
+            50%, 90% { transform: rotate(180deg); }
+            100% { transform: rotate(360deg); }
+        }
+        .cv-loading { display:flex; align-items:center; gap:12px; padding:16px; margin:10px 0; border:1.5px solid #93c5fd; border-radius:14px; background:#eff6ff; color:#1e3a8a; font-weight:800; box-shadow: 0 3px 10px rgba(29,78,216,0.08); }
+        .cv-hourglass { font-size: 1.7rem; line-height: 1; display: inline-block; animation: cvHourglass 2s ease-in-out infinite; flex-shrink: 0; }
+        .cv-loading-wheel { width:25px; height:25px; flex:0 0 25px; border:3px solid #b9dfd0; border-top-color:#176b58; border-radius:50%; animation:cvSpin .8s linear infinite; }
+        .cv-loading small { display:block; margin-top:3px; color:#49675e; font-weight:400; }
+        .cv-retry { margin-top:12px; padding:10px 14px; border:0; border-radius:9px; background:#176b58; color:white; font-weight:700; cursor:pointer; }
+    </style>
+</head>
+<body>
+
+<div class="app">
+    <div class="panel">
+        <header>
+            <h1>🧭 CurioVoyage Convivial v7.16</h1>
+            <p class="subtitle">Patrimoine, nature, loisirs, terroir, séjours, sorties &amp; bonnes tables réunis au même endroit</p>
+        </header>
+
+        <!-- Sélecteur principal : Découvertes / Restaurants / Dormir / Balade + Table -->
+        <div class="mode-switcher" role="tablist">
+            <button type="button" id="tabExplore" class="mode-btn mode-explore active" onclick="switchMode('explore')">
+                🧭 Découvertes (87)
+            </button>
+            <button type="button" id="tabResto" class="mode-btn mode-resto" onclick="switchMode('resto')">
+                🍽️ Où manger
+            </button>
+            <button type="button" id="tabSleep" class="mode-btn mode-sleep" onclick="switchMode('sleep')">
+                🛏️ Où dormir
+            </button>
+            <button type="button" id="tabCombo" class="mode-btn mode-combo" onclick="switchMode('combo')">
+                ✨ Balade + Table
+            </button>
+        </div>
+
+        <!-- Lieu partagé + raccourcis de lieux -->
+        <div class="section">
+            <label for="ville">📍 Lieu de départ (ville, lieu-dit ou GPS)</label>
+            <div class="loc-group">
+                <input type="text" id="ville" enterkeyhint="done" placeholder="Ex: Frontignan, Morestel, Sète, Pau... puis Entrée ↵" onfocus="gererFocusLieu()" oninput="onLieuManuel()" onkeydown="gererToucheLieu(event)">
+                <button type="button" class="btn-reset" style="height:42px; padding:0 12px; border-radius:10px; font-size:0.95rem;" onclick="effacerChampLieu()" title="Effacer le lieu">✕</button>
+                <button type="button" class="btn-gps" onclick="obtenirGPS()" title="Utiliser ma position GPS">🎯</button>
+                <button type="button" class="btn-fav-loc" onclick="enregistrerLieuFavori()" title="Sauvegarder ce lieu dans mes raccourcis">⭐ Mémoriser</button>
+            </div>
+            <div class="quick-places" id="quickPlacesBar">
+                <span class="quick-label">Accès rapide :</span>
+                <button type="button" class="place-pill" onclick="definirLieuRapide('Frontignan 34110')">Frontignan</button>
+                <button type="button" class="place-pill" onclick="definirLieuRapide('Sète 34200')">Sète</button>
+                <button type="button" class="place-pill" onclick="definirLieuRapide('Morestel 38510')">Morestel</button>
+                <button type="button" class="place-pill" onclick="definirLieuRapide('Pau 64000')">Pau</button>
+            </div>
+            <div class="status-gps" id="gpsStatus">Saisis une ville, choisis un raccourci ou appuie sur 🎯 pour le GPS.</div>
+        </div>
+
+        <!-- Paramètres communs -->
+        <div class="section grid-3">
+            <div>
+                <label for="rayon">📏 Rayon</label>
+                <select id="rayon" onchange="genererPrompt()">
+                    <option value="2000">2 km</option>
+                    <option value="5000">5 km</option>
+                    <option value="10000">10 km</option>
+                    <option value="15000">15 km</option>
+                    <option value="20000">20 km</option>
+                    <option value="30000" selected>30 km</option>
+                    <option value="50000">50 km</option>
+                </select>
+            </div>
+            <div>
+                <label for="moment">🕒 Moment / Contexte</label>
+                <select id="moment" onchange="genererPrompt()">
+                    <option value="pour ce midi (formule / plat du jour)">Ce midi (Plat du jour)</option>
+                    <option value="pour ce soir">Ce soir</option>
+                    <option value="aujourd'hui ou en ce moment">Aujourd'hui / Maintenant</option>
+                    <option value="ce week-end">Ce week-end</option>
+                    <option value="pour une sortie à la journée">Sortie à la journée</option>
+                    <option value="en famille (avec enfants / petits-enfants)">En famille</option>
+                    <option value="hors des sentiers battus (lieux calmes)">Hors des sentiers battus</option>
+                </select>
+            </div>
+            <div>
+                <label for="accesBudget">💶 Accès / Budget</label>
+                <select id="accesBudget" onchange="genererPrompt()">
+                    <option value="avec un bon rapport qualité-prix / tous accès">Tous accès / Qualité-prix</option>
+                    <option value="en accès libre et gratuit uniquement">Gratuit / Accès libre</option>
+                    <option value="pas cher (moins de 18€)">Petit budget (-18€)</option>
+                    <option value="moyen (20€ à 35€)">Moyen (20-35€)</option>
+                    <option value="gastronomique ou plaisir / billetterie">Gastronomique / Visite</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- BLOC DÉCOUVERTES : 87 thèmes organisés en 10 grandes rubriques -->
+        <div id="exploreSection" class="sub-panel theme-box">
+            <div class="box-header">
+                <span class="box-title-explore">🗂️ Thèmes de découverte (87 catégories) :</span>
+                <button type="button" class="btn-reset" onclick="resetTheme()">Tout explorer</button>
+            </div>
+            <div class="chips-grid" id="themeChips">
+                <button type="button" class="chip active" data-id="all" onclick="selectTheme(this)">🧭 Tout explorer</button>
+                
+                <details class="theme-category">
+                    <summary class="theme-category-title">1. 🏰 Découvertes touristiques et lieux insolites</summary>
+                    <p class="theme-category-desc">Châteaux, monuments, vestiges, lieux mystérieux et curiosités historiques.</p>
+                    <div class="chips-grid theme-subchips">
+                <button type="button" class="chip" data-id="unusual" onclick="selectTheme(this)">✨ Insolite &amp; curiosités</button>
+                <button type="button" class="chip" data-id="legends" onclick="selectTheme(this)">🔮 Légendes, mystères &amp; lieux hantés</button>
+                <button type="button" class="chip" data-id="underground" onclick="selectTheme(this)">🕳️ Souterrains, grottes &amp; gouffres</button>
+                <button type="button" class="chip" data-id="castles" onclick="selectTheme(this)">🏯 Châteaux, forteresses & citadelles</button>
+                <button type="button" class="chip" data-id="rural_heritage" onclick="selectTheme(this)">🛖 Petits patrimoines ruraux (lavoirs, moulins...)</button>
+                <button type="button" class="chip" data-id="historic_arch" onclick="selectTheme(this)">🏰 Patrimoine &amp; architecture</button>
+                <button type="button" class="chip" data-id="religious" onclick="selectTheme(this)">⛪ Patrimoine religieux</button>
+                <button type="button" class="chip" data-id="village" onclick="selectTheme(this)">🏘️ Villages, hameaux &amp; lieux-dits</button>
+                <button type="button" class="chip" data-id="prehistoric" onclick="selectTheme(this)">🦴 Préhistoire &amp; mégalithes</button>
+                <button type="button" class="chip" data-id="personalities" onclick="selectTheme(this)">👤 Personnages célèbres</button>
+                <button type="button" class="chip" data-id="famous_burials" onclick="selectTheme(this)">⚰️ Sépultures célèbres</button>
+                <button type="button" class="chip" data-id="battle" onclick="selectTheme(this)">🛡️ Patrimoine militaire &amp; bunkers</button>
+                <button type="button" class="chip" data-id="bridges" onclick="selectTheme(this)">🌉 Ponts remarquables & ouvrages d’art</button>
+                <button type="button" class="chip" data-id="mines" onclick="selectTheme(this)">⛏️ Mines anciennes & sites miniers</button>
+                <button type="button" class="chip" data-id="ports" onclick="selectTheme(this)">⚓ Ports historiques & vieux quartiers maritimes</button>
+                </div>
+                </details>
+                
+                <details class="theme-category">
+                    <summary class="theme-category-title">2. 🌳 Nature, paysages et découvertes</summary>
+                    <p class="theme-category-desc">Espaces naturels, paysages remarquables, eau, faune, flore et géologie.</p>
+                    <div class="chips-grid theme-subchips">
+                <button type="button" class="chip" data-id="trees_gardens" onclick="selectTheme(this)">🌳 Arbres remarquables &amp; jardins</button>
+                <button type="button" class="chip" data-id="parks_natural" onclick="selectTheme(this)">🌿 Parcs naturels & réserves</button>
+                <button type="button" class="chip" data-id="botanical" onclick="selectTheme(this)">🌺 Jardins botaniques & arboretums</button>
+                <button type="button" class="chip" data-id="birds" onclick="selectTheme(this)">🐦 Observation des oiseaux</button>
+                <button type="button" class="chip" data-id="animal_parks" onclick="selectTheme(this)">🦒 Parcs animaliers & fermes pédagogiques</button>
+                <button type="button" class="chip" data-id="forests" onclick="selectTheme(this)">🌲 Forêts & arbres millénaires</button>
+                <button type="button" class="chip" data-id="wetlands" onclick="selectTheme(this)">🪷 Marais, tourbières & zones humides</button>
+                <button type="button" class="chip" data-id="volcanoes" onclick="selectTheme(this)">🌋 Volcans & sites volcaniques</button>
+                <button type="button" class="chip" data-id="astronomy" onclick="selectTheme(this)">🌌 Astronomie & observation du ciel</button>
+                <button type="button" class="chip" data-id="wildlife" onclick="selectTheme(this)">🦅 Animaux &amp; nature sauvage</button>
+                <button type="button" class="chip" data-id="geo" onclick="selectTheme(this)">🪨 Géologie &amp; curiosités naturelles</button>
+                <button type="button" class="chip" data-id="view" onclick="selectTheme(this)">🌄 Panoramas &amp; belvédères</button>
+                <button type="button" class="chip" data-id="water" onclick="selectTheme(this)">💧 Lacs, rivières &amp; cascades</button>
+                <button type="button" class="chip" data-id="coast" onclick="selectTheme(this)">⚓ Littoral &amp; patrimoine maritime</button>
+                <button type="button" class="chip" data-id="beach_swim" onclick="selectTheme(this)">🏖️ Baignade &amp; plages</button>
+                <button type="button" class="chip" data-id="photo_spots" onclick="selectTheme(this)">📸 Spots photo & points de vue</button>
+                </div>
+                </details>
+                
+                <details class="theme-category">
+                    <summary class="theme-category-title">3. 🚶 Balades et activités de plein air</summary>
+                    <p class="theme-category-desc">Randonnées, sports, promenades, activités nautiques et détente en extérieur.</p>
+                    <div class="chips-grid theme-subchips">
+                <button type="button" class="chip" data-id="hiking" onclick="selectTheme(this)">🥾 Randonnées pédestres</button>
+                <button type="button" class="chip" data-id="cycling" onclick="selectTheme(this)">🚴 Cyclotourisme & vélo</button>
+                <button type="button" class="chip" data-id="mtb" onclick="selectTheme(this)">🚵 VTT & vélo électrique</button>
+                <button type="button" class="chip" data-id="horse" onclick="selectTheme(this)">🐴 Équitation & balades à cheval</button>
+                <button type="button" class="chip" data-id="canoe" onclick="selectTheme(this)">🛶 Canoë, kayak & paddle</button>
+                <button type="button" class="chip" data-id="fishing" onclick="selectTheme(this)">🎣 Pêche & parcours de pêche</button>
+                <button type="button" class="chip" data-id="climbing" onclick="selectTheme(this)">🧗 Escalade & via ferrata</button>
+                <button type="button" class="chip" data-id="air_sports" onclick="selectTheme(this)">🪂 Parapente & sports aériens</button>
+                <button type="button" class="chip" data-id="boat_trips" onclick="selectTheme(this)">🚤 Promenades en bateau & croisières</button>
+                <button type="button" class="chip" data-id="tourist_trains" onclick="selectTheme(this)">🚂 Trains touristiques & vélorails</button>
+                <button type="button" class="chip" data-id="trails" onclick="selectTheme(this)">🚶 Sentiers pédagogiques & parcours découverte</button>
+                <button type="button" class="chip" data-id="picnic" onclick="selectTheme(this)">🧺 Aires de pique-nique</button>
+                <button type="button" class="chip" data-id="picnic_sites" onclick="selectTheme(this)">🧺 Aires de repos & pique-nique ombragées</button>
+                <button type="button" class="chip" data-id="base_leisure" onclick="selectTheme(this)">🏞️ Base de loisirs</button>
+                </div>
+                </details>
+                
+                <details class="theme-category">
+                    <summary class="theme-category-title">4. 🍷 Gastronomie et terroir</summary>
+                    <p class="theme-category-desc">Restaurants, produits régionaux, producteurs, marchés et dégustations.</p>
+                    <div class="chips-grid theme-subchips">
+                <button type="button" class="chip" data-id="markets_terroir" onclick="selectTheme(this)">🛒 Marchés &amp; terroir</button>
+                <button type="button" class="chip" data-id="market" onclick="selectTheme(this)">🍯 Gastronomie &amp; savoir-faire</button>
+                <button type="button" class="chip" data-id="brasseries_restos" onclick="selectTheme(this)">🍴 Brasseries &amp; restos</button>
+                <button type="button" class="chip" data-id="truck_stops" onclick="selectTheme(this)">🚛 Restos routiers &amp; relais</button>
+                <button type="button" class="chip" data-id="wineries" onclick="selectTheme(this)">🍇 Vignobles, caves & dégustations</button>
+                <button type="button" class="chip" data-id="farms" onclick="selectTheme(this)">🚜 Fermes & vente directe</button>
+                <button type="button" class="chip" data-id="cheese" onclick="selectTheme(this)">🧀 Fromageries & spécialités locales</button>
+                <button type="button" class="chip" data-id="honey" onclick="selectTheme(this)">🍯 Miel & apiculture</button>
+                <button type="button" class="chip" data-id="food_tours" onclick="selectTheme(this)">🥘 Tables paysannes & fermes-auberges</button>
+                </div>
+                </details>
+                
+                <details class="theme-category">
+                    <summary class="theme-category-title">5. 🎭 Culture, loisirs et divertissements</summary>
+                    <p class="theme-category-desc">Musées, art, spectacles, événements, sciences et loisirs.</p>
+                    <div class="chips-grid theme-subchips">
+                <button type="button" class="chip" data-id="museum" onclick="selectTheme(this)">🏛️ Musées &amp; culture</button>
+                <button type="button" class="chip" data-id="art_spot" onclick="selectTheme(this)">🎨 Street art, sculptures &amp; ateliers</button>
+                <button type="button" class="chip" data-id="cinema_leisure" onclick="selectTheme(this)">🎡 Cinémas &amp; loisirs</button>
+                <button type="button" class="chip" data-id="casinos" onclick="selectTheme(this)">🎰 Casinos</button>
+                <button type="button" class="chip" data-id="funpark" onclick="selectTheme(this)">🚂 Activités &amp; expériences</button>
+                <button type="button" class="chip" data-id="events" onclick="selectTheme(this)">🎉 Événements &amp; animations</button>
+                <button type="button" class="chip" data-id="theatre_shows" onclick="selectTheme(this)">🎭 Théâtres & spectacles</button>
+                <button type="button" class="chip" data-id="concerts" onclick="selectTheme(this)">🎶 Concerts & festivals musicaux</button>
+                <button type="button" class="chip" data-id="science" onclick="selectTheme(this)">🧪 Sciences & expériences interactives</button>
+                <button type="button" class="chip" data-id="escape_games" onclick="selectTheme(this)">🧩 Escape games & jeux d’énigmes</button>
+                <button type="button" class="chip" data-id="amusement_parks" onclick="selectTheme(this)">🎢 Parcs d’attractions & aventures</button>
+                </div>
+                </details>
+                
+                <details class="theme-category">
+                    <summary class="theme-category-title">6. 🏖️ Détente, bien-être et vacances</summary>
+                    <p class="theme-category-desc">Baignade, piscines, thermalisme, hébergements et séjours.</p>
+                    <div class="chips-grid theme-subchips">
+                <button type="button" class="chip" data-id="pool" onclick="selectTheme(this)">🏊 Piscine (horaires d'ouverture)</button>
+                <button type="button" class="chip" data-id="thermal" onclick="selectTheme(this)">♨️ Thermes & stations thermales</button>
+                <button type="button" class="chip" data-id="spa" onclick="selectTheme(this)">💆 Spas, hammams & balnéothérapie</button>
+                <button type="button" class="chip" data-id="hot_springs" onclick="selectTheme(this)">💧 Sources naturelles & eaux chaudes</button>
+                <button type="button" class="chip" data-id="lodging" onclick="selectTheme(this)">🛏️ Hôtels, hébergements &amp; gîtes</button>
+                <button type="button" class="chip" data-id="unusual_stays" onclick="selectTheme(this)">🛖 Hébergements insolites</button>
+                <button type="button" class="chip" data-id="camping_services" onclick="selectTheme(this)">🚐 Campings & aires camping-car</button>
+                </div>
+                </details>
+                
+                <details class="theme-category">
+                    <summary class="theme-category-title">7. 🛍️ Shopping et découvertes locales</summary>
+                    <p class="theme-category-desc">Brocantes, antiquaires, commerces et savoir-faire artisanal.</p>
+                    <div class="chips-grid theme-subchips">
+                <button type="button" class="chip" data-id="antiques" onclick="selectTheme(this)">🏺 Brocantes & antiquaires</button>
+                <button type="button" class="chip" data-id="flea_markets" onclick="selectTheme(this)">🪑 Marchés aux puces & vide-greniers</button>
+                <button type="button" class="chip" data-id="crafts" onclick="selectTheme(this)">🧵 Artisans & métiers d’art</button>
+                <button type="button" class="chip" data-id="discount_stores" onclick="selectTheme(this)">🛍️ Magasin discount (Lidl, Aldi, Netto)</button>
+                </div>
+                </details>
+                
+                <details class="theme-category">
+                    <summary class="theme-category-title">8. 🗺️ Découverte des territoires et circuits</summary>
+                    <p class="theme-category-desc">Patrimoine local, itinéraires et découverte des régions.</p>
+                    <div class="chips-grid theme-subchips">
+                <button type="button" class="chip" data-id="industrial" onclick="selectTheme(this)">⚙️ Patrimoine industriel &amp; rail</button>
+                <button type="button" class="chip" data-id="circuits" onclick="selectTheme(this)">🛣️ Routes &amp; circuits touristiques</button>
+                </div>
+                </details>
+                
+                <details class="theme-category">
+                    <summary class="theme-category-title">9. 👨‍👩‍👧 Sorties selon les publics</summary>
+                    <p class="theme-category-desc">Idées de sorties adaptées aux familles, aux animaux et à tous les budgets.</p>
+                    <div class="chips-grid theme-subchips">
+                <button type="button" class="chip" data-id="accessible" onclick="selectTheme(this)">♿ Sites accessibles PMR</button>
+                <button type="button" class="chip" data-id="dog_friendly" onclick="selectTheme(this)">🐕 Sorties acceptant les chiens</button>
+                <button type="button" class="chip" data-id="free_outings" onclick="selectTheme(this)">🆓 Sorties gratuites & petits budgets</button>
+                <button type="button" class="chip" data-id="rainy_day" onclick="selectTheme(this)">🌧️ Activités quand il pleut</button>
+                <button type="button" class="chip" data-id="family" onclick="selectTheme(this)">👨‍👩‍👧 Sorties en famille</button>
+                </div>
+                </details>
+                
+                <details class="theme-category">
+                    <summary class="theme-category-title">10. 🧭 Informations pratiques pour organiser son séjour</summary>
+                    <p class="theme-category-desc">Services utiles, accueil touristique, stationnement et déplacements.</p>
+                    <div class="chips-grid theme-subchips">
+                <button type="button" class="chip" data-id="e85_fuel" onclick="selectTheme(this)">⛽ Essence E85 Éthanol</button>
+                <button type="button" class="chip" data-id="tourist_info" onclick="selectTheme(this)">ℹ️ Offices de tourisme & accueil</button>
+                <button type="button" class="chip" data-id="parking" onclick="selectTheme(this)">🅿️ Parkings & stationnement camping-car</button>
+                <button type="button" class="chip" data-id="public_services" onclick="selectTheme(this)">🚻 Services pratiques & sanitaires</button>
+                </div>
+                </details>
+            </div>
+        </div>
+
+        <!-- BLOC OÙ MANGER AUTOUR DE MOI -->
+        <div id="restoSection" class="sub-panel resto-box hidden">
+            <div class="box-header">
+                <span class="box-title-resto">🍽️ Envie culinaire / Type de table :</span>
+                <button type="button" class="btn-reset" onclick="resetRestoEnvie()">Tout voir</button>
+            </div>
+            <input type="text" id="envie" placeholder="Ex: poisson, traditionnelle, pizza, burger, asiatique, buffet à volonté..." oninput="genererPrompt()">
+            <div class="chips-grid" id="restoChips" style="margin-top:10px;">
+                <button type="button" class="resto-chip active" onclick="toggleEnvie(this, '')">Tout voir</button>
+                <button type="button" class="resto-chip" onclick="toggleEnvie(this, 'regional')">Traditionnel / Régional</button>
+                <button type="button" class="resto-chip" onclick="toggleEnvie(this, 'seafood')">Poisson / Fruits de mer</button>
+                <button type="button" class="resto-chip" onclick="toggleEnvie(this, 'pizza')">Pizza / Italien</button>
+                <button type="button" class="resto-chip" onclick="toggleEnvie(this, 'burger')">Burger / Rapide</button>
+                <button type="button" class="resto-chip" onclick="toggleEnvie(this, 'asian')">Asiatique / Monde</button>
+            </div>
+        </div>
+
+        <!-- BLOC OÙ DORMIR (HÔTELS, HÉBERGEMENTS, GÎTES — DU BON MARCHÉ AU PLUS CHER) -->
+        <div id="sleepSection" class="sub-panel sleep-box hidden">
+            <div class="box-header">
+                <span class="box-title-sleep">🛏️ Hôtel, hébergement, gîte (classé du bon marché au plus cher) :</span>
+                <button type="button" class="btn-reset" onclick="resetSleepType()">Tout voir</button>
+            </div>
+            <input type="text" id="envieDormir" placeholder="Ex: hôtel pas cher, gîte rural, chambre d'hôtes, camping, petit-déjeuner, parking..." oninput="genererPrompt()">
+            <div class="chips-grid" id="sleepChips" style="margin-top:10px;">
+                <button type="button" class="sleep-chip active" onclick="toggleSleep(this, '')">Tous hébergements</button>
+                <button type="button" class="sleep-chip" onclick="toggleSleep(this, 'budget_hotel')">💶 Hôtel économique / 1-2★</button>
+                <button type="button" class="sleep-chip" onclick="toggleSleep(this, 'hotel')">🏨 Hôtel classique / 3-4★</button>
+                <button type="button" class="sleep-chip" onclick="toggleSleep(this, 'gite')">🏡 Gîte / Location / Meublé</button>
+                <button type="button" class="sleep-chip" onclick="toggleSleep(this, 'guesthouse')">🛏️ Chambre d'hôtes</button>
+                <button type="button" class="sleep-chip" onclick="toggleSleep(this, 'camping')">⛺ Camping / Mobil-home / Aire</button>
+            </div>
+        </div>
+
+        <!-- BLOC BALADE + TABLE (MODE CONVIVIAL COMBINÉ) -->
+        <div id="comboSection" class="sub-panel combo-box hidden">
+            <div class="box-header">
+                <span class="box-title-explore">✨ Escapade complète : visite + bonne table à proximité</span>
+            </div>
+            <p style="margin:0; font-size:0.86rem; color:#334155; line-height:1.45;">
+                Combine automatiquement le thème de découverte sélectionné et ton envie culinaire pour bâtir une sortie cohérente (lieu à visiter + restaurant proche), classée du plus proche au plus éloigné.
+            </p>
+        </div>
+
+        <!-- Critères supplémentaires (effacés après chaque recherche) -->
+        <div class="section">
+            <label for="criteres">🔍 Mot-clé ou précision supplémentaire (optionnel — effacé après recherche)</label>
+            <div class="loc-group">
+                <input type="text" id="criteres" placeholder="Ex: lavoir, cascade, terrasse, plat du jour, parking facile..." oninput="genererPrompt()">
+                <button type="button" class="btn-reset" onclick="effacerCriteres(true)" title="Effacer le mot-clé">✕</button>
+            </div>
+        </div>
+
+        <!-- Barre d'action principale -->
+        <div class="primary-actions-row">
+            <button type="button" class="btn-search-local" onclick="rechercherCarteDirecte()">
+                🗺️ Afficher les résultats ici (carte directe)
+            </button>
+            <button type="button" class="btn-reset-all" onclick="reinitialiserRecherche()" title="Effacer le lieu, les filtres et les résultats">
+                🔄 Réinitialiser la recherche
+            </button>
+        </div>
+
+        <!-- Boutons d'enquête Découvertes -->
+        <div id="exploreButtons">
+            <button type="button" class="btn-pepites" onclick="lancerEnquetePepites()">
+                🔎 DÉTECTER LES PÉPITES DU THÈME CHOISI (ENQUÊTE WEB)
+            </button>
+            <p class="btn-note">Recherche approfondie, vérifications, horaires &amp; avis • classement du plus proche au plus loin</p>
+
+            <button type="button" class="btn-insolite" onclick="lancerChasseInsolite()">
+                ✨ CHASSE AUX TRÉSORS INSOLITES &amp; SECRETS LOCAUX
+            </button>
+            <p class="btn-note">Déniche les curiosités méconnues, légendes, souterrains et petits patrimoines hors des sentiers battus.</p>
+
+            <button type="button" class="btn-patrimoine" onclick="lancerEnquetePatrimoinePratique()">
+                🏛️ GRANDS SITES, HORAIRES &amp; SORTIES DU JOUR
+            </button>
+            <p class="btn-note">Vérifie les horaires d'ouverture réels (piscines, musées, châteaux, marchés) et plus beaux sites.</p>
+        </div>
+
+        <!-- Boutons d'enquête Restaurants -->
+        <div id="restoButtons" class="hidden">
+            <button type="button" class="btn-pepites" onclick="lancerRecherchePepitesResto()">
+                🔎 DÉTECTER LES PÉPITES GASTRONOMIQUES
+            </button>
+            <p class="btn-note">Analyse des avis, fait maison, fraîcheur &amp; rapport qualité-prix • du plus proche au plus loin</p>
+
+            <button type="button" class="btn-plat-jour" onclick="lancerRecherchePlatDuJour()">
+                🍲 PLAT DU JOUR UNIQUEMENT — LE MIDI
+            </button>
+            <p class="btn-note">Filtre strict : seuls les restaurants proposant réellement un plat du jour ou une formule déjeuner confirmée.</p>
+
+            <button type="button" class="btn-volonte" onclick="lancerRechercheVolonte()">
+                🍽️ RESTAURANTS À VOLONTÉ — RAYON JUSQU’À 30 KM
+            </button>
+            <p class="btn-note">Recherche dédiée aux buffets et formules à volonté confirmées, avec conditions et tarifs vérifiables.</p>
+        </div>
+
+        <!-- Boutons d'enquête Hébergements / Où dormir -->
+        <div id="sleepButtons" class="hidden">
+            <button type="button" class="btn-sleep-eco" onclick="lancerRechercheHebergementPrix()">
+                💶🛏️ HÔTELS, GÎTES &amp; HÉBERGEMENTS — DU MOINS CHER AU PLUS CHER
+            </button>
+            <p class="btn-note">Classement strict par tarif croissant (€ → €€€), disponibilités, avis récents &amp; lien réservation / Maps</p>
+
+            <button type="button" class="btn-sleep-gite" onclick="lancerRecherchePepitesDormir()">
+                🏡 PÉPITES HÉBERGEMENTS, GÎTES &amp; CHAMBRES D'HÔTES DE CHARME
+            </button>
+            <p class="btn-note">Sélection des meilleures adresses authentiques (gîtes, chambres d'hôtes, hôtels indépendants) triées par prix croissant.</p>
+        </div>
+
+        <!-- Bouton mode combiné Balade + Table -->
+        <div id="comboButtons" class="hidden">
+            <button type="button" class="btn-combo" onclick="lancerEscapadeBaladeEtTable()">
+                🧭🍽️ CRÉER UNE ESCAPADE BALADE + BONNE TABLE
+            </button>
+            <p class="btn-note">Associe un lieu remarquable du thème choisi à une bonne table proche, triée du plus proche au plus éloigné.</p>
+        </div>
+
+        <details>
+            <summary>🤖 Prompt IA généré &amp; raccourcis ChatGPT / Gemini / Google</summary>
+            <textarea id="promptResult"></textarea>
+            <div class="external-actions">
+                <button type="button" class="btn-ext btn-chatgpt" onclick="lancerChatGPT()">ChatGPT</button>
+                <button type="button" class="btn-ext btn-gemini" onclick="lancerGemini()">Copier &amp; Gemini</button>
+                <button type="button" class="btn-ext btn-google" onclick="lancerGoogle()">Google</button>
+            </div>
+        </details>
+    </div>
+
+    <div class="panel" id="resultsPanel">
+        <div class="map-wrapper-card" id="interactiveMapCard">
+            <div class="map-header-bar">
+                <span class="map-title-text" id="mapContextTitle">🗺️ Carte interactive depuis ton point GPS</span>
+                <button type="button" class="btn-gps" style="height:32px; padding:0 10px; font-size:0.82rem;" onclick="centrerCarteSurGpsEtLieux()">🎯 Recentrer</button>
+            </div>
+            <div class="map-legend">
+                <span><span class="legend-dot dot-gps"></span>Point 0 GPS</span>
+                <span><span class="legend-dot dot-spot"></span>Icône + Nom + Distance en km</span>
+            </div>
+            <div id="mapLoadingBanner" class="map-loading-banner hidden"><span class="cv-hourglass" style="font-size:1.35rem;">⌛</span><span id="mapLoadingText">Recherche en cours… positionnement sur la carte</span></div>
+            <div id="leafletMapCanvas"></div>
+            <div class="map-note" id="mapStatusNote">Active ton GPS (🎯) ou saisis un lieu et lance une recherche : la carte affichera ton point GPS et tous les endroits trouvés avec leur icône, leur nom et la distance en km.</div>
+        </div>
+        <div class="results-header">
+            <h2 class="results-title" id="resultsTitle">Résultats trouvés</h2>
+            <span class="badge-count" id="resultsCount">0</span>
+        </div>
+        <div id="resultsContainer" class="place-list">
+            <div class="empty-state">
+                Choisis un mode en haut (<strong>Découvertes</strong>, <strong>Où manger</strong>, <strong>Où dormir</strong> ou <strong>Balade + Table</strong>), indique un lieu ou active le GPS 🎯, puis lance la recherche.
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+    let modeActif = "explore";
+    let coordsActuelles = null;
+    let gpsActifSurChamp = false;
+    let themeActif = "all";
+    let filtreCategorieOSM = "";
+    let filtreSleepOSM = "";
+
+    const THEMES = {
+        all: {
+            label: "Toutes les découvertes et curiosités locales",
+            icon: "🧭",
+            nominatimQueries: ["château", "musée", "parc", "belvédère"],
+            promptDesc: "tous les lieux remarquables, curiosités naturelles, monuments, petits patrimoines, villages de caractère, activités et pépites locales",
+            osm: 'nwr(around:{R},{LAT},{LON})["tourism"~"attraction|museum|viewpoint"];nwr(around:{R},{LAT},{LON})["historic"~"castle|fort|manor|abbey|monastery|ruins|archaeological_site|aqueduct|heritage"];nwr(around:{R},{LAT},{LON})["natural"~"cave_entrance|waterfall|spring|rock|peak|gorge"];nwr(around:{R},{LAT},{LON})["waterway"="waterfall"];'
+        },
+        unusual: {
+            label: "Insolite & curiosités",
+            icon: "✨",
+            nominatimQueries: ["curiosité", "moulin", "attraction"],
+            promptDesc: "les lieux insolites, curiosités méconnues, architectures étonnantes, ouvrages atypiques, bizarreries naturelles ou historiques et pépites cachées",
+            osm: 'nwr(around:{R},{LAT},{LON})["tourism"="attraction"];nwr(around:{R},{LAT},{LON})["attraction"];nwr(around:{R},{LAT},{LON})["folklore"];nwr(around:{R},{LAT},{LON})["man_made"~"windmill|lighthouse|watermill"];'
+        },
+        legends: {
+            label: "Légendes, mystères & lieux hantés",
+            icon: "🔮",
+            nominatimQueries: ["ermitage", "chapelle", "ruines"],
+            promptDesc: "les lieux chargés de légendes, mystères historiques, pierres du diable, fontaines miraculeuses, ermitages, récits de folklore ou lieux réputés hantés",
+            osm: 'nwr(around:{R},{LAT},{LON})["folklore"];nwr(around:{R},{LAT},{LON})["historic"~"wayside_shrine|ruins"];nwr(around:{R},{LAT},{LON})["name"~"légende|diable|fée|miraculeu|ermitage",i];'
+        },
+        underground: {
+            label: "Souterrains, grottes & gouffres",
+            icon: "🕳️",
+            nominatimQueries: ["grotte", "gouffre", "aven"],
+            promptDesc: "les grottes, gouffres, avens, cavités naturelles, souterrains aménagés, glacières anciennes, carrières souterraines et tunnels historiques",
+            osm: 'nwr(around:{R},{LAT},{LON})["natural"="cave_entrance"];nwr(around:{R},{LAT},{LON})["geological"="cave"];nwr(around:{R},{LAT},{LON})["tourism"~"attraction|viewpoint"]["name"~"grotte|gouffre|aven|caverne|baume|bôme|souterrain",i];nwr(around:{R},{LAT},{LON})["historic"]["name"~"grotte|gouffre|aven|caverne|baume|bôme|souterrain|glacière",i];nwr(around:{R},{LAT},{LON})["man_made"~"mineshaft|adit"]["name"];'
+        },
+        rural_heritage: {
+            label: "Petits patrimoines ruraux (lavoirs, moulins...)",
+            icon: "🛖",
+            nominatimQueries: ["lavoir", "moulin", "fontaine"],
+            promptDesc: "les petits patrimoines ruraux authentiques : lavoirs, fours banaux, moulins à eau ou à vent, pigeonniers, bories, capitelles, fontaines anciennes, pressoirs et croix de chemin",
+            osm: 'nwr(around:{R},{LAT},{LON})["man_made"~"windmill|watermill"];nwr(around:{R},{LAT},{LON})["amenity"="lavoir"];nwr(around:{R},{LAT},{LON})["historic"~"wayside_cross|wayside_shrine|milestone"];nwr(around:{R},{LAT},{LON})["name"~"lavoir|four banal|moulin|pigeonnier|borie|capitelle|fontaine",i];'
+        },
+        trees_gardens: {
+            label: "Arbres remarquables & jardins",
+            icon: "🌳",
+            nominatimQueries: ["jardin", "parc", "arboretum"],
+            promptDesc: "les arbres remarquables centenaires ou millénaires, jardins remarquables, parcs botaniques, arboretums, roseraies et serres historiques",
+            osm: 'nwr(around:{R},{LAT},{LON})["natural"="tree"]["name"];nwr(around:{R},{LAT},{LON})["leisure"="garden"]["name"];nwr(around:{R},{LAT},{LON})["name"~"jardin|arboretum|parc|arbre remarquable|chêne|tilleul|séquoia",i];'
+        },
+        historic_arch: {
+            label: "Patrimoine & architecture",
+            icon: "🏰",
+            nominatimQueries: ["château", "tour", "remparts"],
+            promptDesc: "les châteaux, manoirs, hôtels particuliers, palais, maisons fortes, beffrois, remparts, bastides, villas remarquables et édifices classés ou inscrits",
+            osm: 'nwr(around:{R},{LAT},{LON})["historic"~"castle|fort|manor|palace|citywalls|tower"];nwr(around:{R},{LAT},{LON})["heritage"];nwr(around:{R},{LAT},{LON})["ref:mhs"];'
+        },
+        religious: {
+            label: "Patrimoine religieux",
+            icon: "⛪",
+            nominatimQueries: ["église", "chapelle", "abbaye"],
+            promptDesc: "les abbayes, prieurés, cloîtres, chapelles isolées, églises romanes ou gothiques, cathédrales, basiliques, sanctuaires et calvaires remarquables",
+            osm: 'nwr(around:{R},{LAT},{LON})["amenity"="place_of_worship"]["name"];nwr(around:{R},{LAT},{LON})["historic"~"abbey|monastery|church|chapel|wayside_shrine"];nwr(around:{R},{LAT},{LON})["building"~"abbey|cathedral|basilica|chapel"];'
+        },
+        museum: {
+            label: "Musées & culture",
+            icon: "🏛️",
+            nominatimQueries: ["musée", "écomusée", "galerie"],
+            promptDesc: "les musées, écomusées, musées insolites ou associatifs, maisons-musées, fondations, galeries et centres culturels",
+            osm: 'nwr(around:{R},{LAT},{LON})["tourism"="museum"];nwr(around:{R},{LAT},{LON})["amenity"="arts_centre"];nwr(around:{R},{LAT},{LON})["name"~"musée|écomusée",i];'
+        },
+        geo: {
+            label: "Géologie & curiosités naturelles",
+            icon: "🪨",
+            nominatimQueries: ["gorges", "falaise", "rocher"],
+            promptDesc: "les curiosités géologiques, falaises, gorges, canyons, cirques naturels, rochers sculptés par l'érosion et sites géologiques remarquables",
+            osm: 'nwr(around:{R},{LAT},{LON})["natural"~"rock|cliff|gorge|canyon|cave_entrance"];nwr(around:{R},{LAT},{LON})["geological"];nwr(around:{R},{LAT},{LON})["name"~"gorge|gorges|falaise|rocher|cirque|canyon",i];'
+        },
+        view: {
+            label: "Panoramas & belvédères",
+            icon: "🌄",
+            nominatimQueries: ["belvédère", "panorama", "point de vue"],
+            promptDesc: "les belvédères, points de vue panoramiques, tables d'orientation, cols, crêts, pics et tours d'observation",
+            osm: 'nwr(around:{R},{LAT},{LON})["tourism"="viewpoint"];nwr(around:{R},{LAT},{LON})["natural"="peak"];nwr(around:{R},{LAT},{LON})["man_made"="observation_tower"];nwr(around:{R},{LAT},{LON})["name"~"belvédère|panorama|point de vue|table d.orientation",i];'
+        },
+        water: {
+            label: "Lacs, rivières & cascades",
+            icon: "💧",
+            nominatimQueries: ["cascade", "lac", "étang"],
+            promptDesc: "les cascades, chutes d'eau, lacs naturels, étangs, résurgences, sources remarquables et gorges fluviales",
+            osm: 'nwr(around:{R},{LAT},{LON})["waterway"="waterfall"];nwr(around:{R},{LAT},{LON})["natural"~"waterfall|spring|wetland"]["name"];nwr(around:{R},{LAT},{LON})["natural"="water"]["name"];'
+        },
+        beach_swim: {
+            label: "Baignade & plages",
+            icon: "🏖️",
+            nominatimQueries: ["plage", "baignade", "plan d'eau"],
+            promptDesc: "les plages aménagées ou sauvages, criques, calanques, plans d'eau autorisés à la baignade",
+            osm: 'nwr(around:{R},{LAT},{LON})["natural"="beach"];nwr(around:{R},{LAT},{LON})["leisure"="bathing_place"];nwr(around:{R},{LAT},{LON})["sport"="swimming"]["natural"];nwr(around:{R},{LAT},{LON})["name"~"plage|crique|baignade|calanque",i];'
+        },
+        picnic: {
+            label: "Aires de pique-nique",
+            icon: "🧺",
+            nominatimQueries: ["aire de pique-nique", "parc", "aire de repos"],
+            promptDesc: "les aires de pique-nique aménagées, tables en pleine nature ou au bord de l'eau, espaces ombragés",
+            osm: 'nwr(around:{R},{LAT},{LON})["tourism"="picnic_site"];nwr(around:{R},{LAT},{LON})["leisure"="picnic_table"];nwr(around:{R},{LAT},{LON})["amenity"="bbq"];nwr(around:{R},{LAT},{LON})["name"~"pique-nique|aire de repos",i];'
+        },
+        base_leisure: {
+            label: "Base de loisirs",
+            icon: "🏞️",
+            nominatimQueries: ["base de loisirs", "plan d'eau"],
+            promptDesc: "les bases de loisirs, plans d'eau aménagés, espaces de loisirs nautiques et parcs de détente",
+            osm: 'nwr(around:{R},{LAT},{LON})["leisure"~"water_park|recreation_ground"]["name"];nwr(around:{R},{LAT},{LON})["name"~"base de loisirs|espace de loisirs|loisirs nautiques|plan d.eau",i];'
+        },
+        pool: {
+            label: "Piscine (horaires d'ouverture)",
+            icon: "🏊",
+            nominatimQueries: ["piscine", "centre aquatique"],
+            promptDesc: "les piscines municipales, centres aquatiques, bassins couverts ou de plein air",
+            osm: 'nwr(around:{R},{LAT},{LON})["leisure"="swimming_pool"];nwr(around:{R},{LAT},{LON})["amenity"="swimming_pool"];nwr(around:{R},{LAT},{LON})["sport"="swimming"]["name"];nwr(around:{R},{LAT},{LON})["name"~"piscine|centre aquatique|espace aquatique",i];'
+        },
+        cinema_leisure: {
+            label: "Cinémas & loisirs",
+            icon: "🎡",
+            nominatimQueries: ["cinéma", "bowling", "théâtre"],
+            promptDesc: "les cinémas, théâtres, bowlings, salles de jeux et parcs de loisirs",
+            osm: 'nwr(around:{R},{LAT},{LON})["amenity"~"cinema|theatre|casino"];nwr(around:{R},{LAT},{LON})["leisure"~"bowling_alley|amusement_arcade|escape_game|water_park"];nwr(around:{R},{LAT},{LON})["name"~"cinéma|cinema|bowling|loisirs",i];'
+        },
+        casinos: {
+            label: "Casinos",
+            icon: "🎰",
+            nominatimQueries: ["casino"],
+            promptDesc: "les casinos terrestres (machines à sous, jeux de table, spectacles et restaurant du casino)",
+            osm: 'nwr(around:{R},{LAT},{LON})["amenity"="casino"];nwr(around:{R},{LAT},{LON})["name"~"casino",i];'
+        },
+        village: {
+            label: "Villages, hameaux & lieux-dits",
+            icon: "🏘️",
+            nominatimQueries: ["village", "hameau"],
+            promptDesc: "les plus beaux villages, cités de caractère, villages de peintres, bourgs médiévaux et hameaux pittoresques",
+            osm: 'nwr(around:{R},{LAT},{LON})["place"~"village|town|hamlet|locality"]["name"];'
+        },
+        wildlife: {
+            label: "Animaux & nature sauvage",
+            icon: "🦅",
+            nominatimQueries: ["réserve naturelle", "parc animalier"],
+            promptDesc: "les réserves naturelles, observatoires ornithologiques, zones Natura 2000 et sites d'observation de la faune",
+            osm: 'nwr(around:{R},{LAT},{LON})["leisure"="nature_reserve"];nwr(around:{R},{LAT},{LON})["boundary"="national_park"];nwr(around:{R},{LAT},{LON})["tourism"="zoo"];nwr(around:{R},{LAT},{LON})["natural"="bird_hide"];'
+        },
+        industrial: {
+            label: "Patrimoine industriel & rail",
+            icon: "⚙️",
+            nominatimQueries: ["viaduc", "usine", "gare"],
+            promptDesc: "le patrimoine industriel et ferroviaire : viaducs remarquables, anciennes mines, forges, barrages, écluses",
+            osm: 'nwr(around:{R},{LAT},{LON})["historic"="industrial"];nwr(around:{R},{LAT},{LON})["man_made"~"works|bridge|aqueduct|mineshaft"]["name"];nwr(around:{R},{LAT},{LON})["railway"~"abandoned|preserved"]["name"];'
+        },
+        battle: {
+            label: "Patrimoine militaire & bunkers",
+            icon: "🛡️",
+            nominatimQueries: ["fort", "citadelle", "mémorial"],
+            promptDesc: "les forts, citadelles, redoutes, bunkers, ouvrages militaires et lieux de mémoire",
+            osm: 'nwr(around:{R},{LAT},{LON})["historic"~"battlefield|fort|bunker"];nwr(around:{R},{LAT},{LON})["military"]["name"];nwr(around:{R},{LAT},{LON})["name"~"fort de|citadelle|bunker|maginot|maquis|redoute",i];'
+        },
+        art_spot: {
+            label: "Street art, sculptures & ateliers",
+            icon: "🎨",
+            nominatimQueries: ["galerie", "atelier", "sculpture"],
+            promptDesc: "le street art, fresques murales, sculptures en plein air, ateliers d'artistes et galeries",
+            osm: 'nwr(around:{R},{LAT},{LON})["artwork_type"];nwr(around:{R},{LAT},{LON})["tourism"="gallery"];nwr(around:{R},{LAT},{LON})["craft"~"pottery|painter|sculptor|glassblower"];nwr(around:{R},{LAT},{LON})["name"~"atelier|galerie|fresque|sculpture|peintres",i];'
+        },
+        markets_terroir: {
+            label: "Marchés & terroir",
+            icon: "🛒",
+            nominatimQueries: ["marché", "halles"],
+            promptDesc: "les marchés hebdomadaires de plein air ou couverts, halles alimentaires et marchés de producteurs",
+            osm: 'nwr(around:{R},{LAT},{LON})["amenity"="marketplace"];nwr(around:{R},{LAT},{LON})["building"="market"];nwr(around:{R},{LAT},{LON})["name"~"marché|halles",i];'
+        },
+        market: {
+            label: "Gastronomie & savoir-faire",
+            icon: "🍯",
+            nominatimQueries: ["fromagerie", "cave", "ferme"],
+            promptDesc: "les producteurs locaux, fermes en vente directe, caves viticoles, fromageries et mielleries",
+            osm: 'nwr(around:{R},{LAT},{LON})["shop"~"farm|wine|cheese|deli"];nwr(around:{R},{LAT},{LON})["craft"~"winery|brewery|distillery"];'
+        },
+        brasseries_restos: {
+            label: "Brasseries & restos",
+            icon: "🍴",
+            nominatimQueries: ["restaurant", "brasserie", "bistrot"],
+            promptDesc: "les brasseries conviviales, bistrots de pays, restaurants traditionnels et bonnes tables locales",
+            osm: 'nwr(around:{R},{LAT},{LON})["amenity"="restaurant"]["name"];nwr(around:{R},{LAT},{LON})["amenity"="pub"]["food"="yes"];nwr(around:{R},{LAT},{LON})["name"~"brasserie|bistrot|auberge",i];'
+        },
+        truck_stops: {
+            label: "Restos routiers & relais",
+            icon: "🚛",
+            nominatimQueries: ["restaurant routier", "relais"],
+            promptDesc: "les restaurants routiers, relais routiers, tables ouvrières et restaurants de bord de route",
+            osm: 'nwr(around:{R},{LAT},{LON})["amenity"="restaurant"]["name"~"routier|relais|étape",i];nwr(around:{R},{LAT},{LON})["highway"="services"]["name"];nwr(around:{R},{LAT},{LON})["hgv"="yes"]["amenity"="restaurant"];'
+        },
+        discount_stores: {
+            label: "Magasin discount (Lidl, Aldi, Netto)",
+            icon: "🛍️",
+            nominatimQueries: ["Lidl", "Aldi", "Netto", "Action"],
+            promptDesc: "les magasins discount et supermarchés à prix bas : Lidl, Aldi, Netto, Action, Norma",
+            osm: 'nwr(around:{R},{LAT},{LON})["shop"~"supermarket|discount|variety_store"]["brand"~"Lidl|Aldi|Netto|Action|Norma|Leader Price",i];nwr(around:{R},{LAT},{LON})["shop"~"supermarket|discount|variety_store"]["name"~"Lidl|Aldi|Netto|Action|Norma|Leader Price|discount|déstockage",i];'
+        },
+        e85_fuel: {
+            label: "Essence E85 Éthanol",
+            icon: "⛽",
+            nominatimQueries: ["station service", "carburant"],
+            promptDesc: "les stations-service distribuant du superéthanol E85 autour du point de départ",
+            osm: 'nwr(around:{R},{LAT},{LON})["amenity"="fuel"]["fuel:e85"="yes"];nwr(around:{R},{LAT},{LON})["amenity"="fuel"]["name"];'
+        },
+        lodging: {
+            label: "Hôtels, hébergements & gîtes",
+            icon: "🛏️",
+            nominatimQueries: ["hôtel", "gîte", "camping"],
+            promptDesc: "les hôtels, gîtes, chambres d'hôtes, meublés de tourisme et campings",
+            osm: 'nwr(around:{R},{LAT},{LON})["tourism"~"hotel|motel|guest_house|chalet|apartment|hostel|camp_site"]["name"];nwr(around:{R},{LAT},{LON})["name"~"hôtel|hotel|gîte|gite|chambre d.hôtes|camping",i];'
+        },
+        funpark: {
+            label: "Activités & expériences",
+            icon: "🚂",
+            nominatimQueries: ["parc de loisirs", "accrobranche", "canoë"],
+            promptDesc: "les activités insolites et expériences à vivre : vélorail, train touristique, accrobranche, canoë",
+            osm: 'nwr(around:{R},{LAT},{LON})["tourism"="theme_park"];nwr(around:{R},{LAT},{LON})["leisure"~"water_park|bowling_alley|miniature_golf|escape_game"];nwr(around:{R},{LAT},{LON})["sport"~"climbing|canoe"];'
+        },
+        prehistoric: {
+            label: "Préhistoire & mégalithes",
+            icon: "🦴",
+            nominatimQueries: ["dolmen", "menhir", "site archéologique"],
+            promptDesc: "les dolmens, menhirs, tumulus, grottes ornées et sites archéologiques préhistoriques",
+            osm: 'nwr(around:{R},{LAT},{LON})["archaeological_site"~"megalith|tumulus|fortification"];nwr(around:{R},{LAT},{LON})["megalith_type"];nwr(around:{R},{LAT},{LON})["name"~"dolmen|menhir|tumulus|cairn|oppidum|pierre levée",i];'
+        },
+        coast: {
+            label: "Littoral & patrimoine maritime",
+            icon: "⚓",
+            nominatimQueries: ["phare", "port", "plage"],
+            promptDesc: "les phares, ports historiques, criques, calanques, caps et musées maritimes",
+            osm: 'nwr(around:{R},{LAT},{LON})["man_made"="lighthouse"];nwr(around:{R},{LAT},{LON})["seamark:type"="lighthouse"];nwr(around:{R},{LAT},{LON})["natural"~"cliff|cape|beach"]["name"];nwr(around:{R},{LAT},{LON})["harbour"];'
+        },
+        personalities: {
+            label: "Personnages célèbres",
+            icon: "👤",
+            nominatimQueries: ["maison", "atelier", "statue"],
+            promptDesc: "les maisons natales, demeures, ateliers ou musées dédiés à des personnages célèbres",
+            osm: 'nwr(around:{R},{LAT},{LON})["tourism"~"museum|attraction"]["name"~"maison|atelier|fondation",i];nwr(around:{R},{LAT},{LON})["historic"="memorial"]["memorial"~"statue|bust"];'
+        },
+        famous_burials: {
+            label: "Sépultures célèbres",
+            icon: "⚰️",
+            nominatimQueries: ["cimetière", "mémorial"],
+            promptDesc: "les sépultures, tombes, mausolées et cimetières historiques de personnages célèbres",
+            osm: 'nwr(around:{R},{LAT},{LON})["historic"~"tomb|memorial|grave|mausoleum"];nwr(around:{R},{LAT},{LON})["amenity"="grave_yard"]["name"];nwr(around:{R},{LAT},{LON})["landuse"="cemetery"]["name"~"cimetière|panthéon|nécropole",i];'
+        },
+        circuits: {
+            label: "Routes & circuits touristiques",
+            icon: "🛣️",
+            nominatimQueries: ["voie verte", "sentier", "circuit"],
+            promptDesc: "les routes touristiques panoramiques, sentiers d'interprétation, voies vertes et véloroutes",
+            osm: 'nwr(around:{R},{LAT},{LON})["route"~"hiking|bicycle|mtb"]["name"];nwr(around:{R},{LAT},{LON})["information"="guidepost"]["name"];nwr(around:{R},{LAT},{LON})["name"~"voie verte|sentier|circuit|route des",i];'
+        },
+        events: {
+            label: "Événements & animations",
+            icon: "🎉",
+            nominatimQueries: ["salle des fêtes", "théâtre", "marché"],
+            promptDesc: "les événements, fêtes traditionnelles, festivals, brocantes et animations locales",
+            osm: 'nwr(around:{R},{LAT},{LON})["amenity"~"arts_centre|theatre|events_venue"]["name"];nwr(around:{R},{LAT},{LON})["amenity"="marketplace"];'
+        },
+        castles: {
+            label: 'Châteaux, forteresses & citadelles',
+            icon: '🏯',
+            nominatimQueries: ['château', 'forteresse', 'donjon'],
+            promptDesc: 'les châteaux, forteresses, citadelles, donjons, remparts et maisons fortes',
+            osm: 'nwr(around:{R},{LAT},{LON})["historic"~"castle|fort|citywalls|tower|fortification"];nwr(around:{R},{LAT},{LON})["building"~"castle|fortress"];'
+        },
+        parks_natural: {
+            label: 'Parcs naturels & réserves',
+            icon: '🌿',
+            nominatimQueries: ['parc naturel', 'réserve naturelle'],
+            promptDesc: 'les parcs naturels régionaux et nationaux, réserves naturelles et espaces protégés',
+            osm: 'nwr(around:{R},{LAT},{LON})["leisure"="nature_reserve"];nwr(around:{R},{LAT},{LON})["boundary"~"national_park|protected_area"];'
+        },
+        botanical: {
+            label: 'Jardins botaniques & arboretums',
+            icon: '🌺',
+            nominatimQueries: ['jardin botanique', 'arboretum', 'roseraie'],
+            promptDesc: 'les jardins botaniques, arboretums, roseraies et serres ouvertes au public',
+            osm: 'nwr(around:{R},{LAT},{LON})["garden:type"="botanical"];nwr(around:{R},{LAT},{LON})["leisure"="garden"]["name"];nwr(around:{R},{LAT},{LON})["name"~"arboretum|roseraie|jardin botanique|serre",i];'
+        },
+        birds: {
+            label: 'Observation des oiseaux',
+            icon: '🐦',
+            nominatimQueries: ['observatoire', 'étang', 'marais'],
+            promptDesc: 'les observatoires ornithologiques et réserves d’oiseaux',
+            osm: 'nwr(around:{R},{LAT},{LON})["leisure"="bird_hide"];nwr(around:{R},{LAT},{LON})["natural"="bird_hide"];nwr(around:{R},{LAT},{LON})["name"~"observatoire ornithologique|observatoire des oiseaux",i];'
+        },
+        animal_parks: {
+            label: 'Parcs animaliers & fermes pédagogiques',
+            icon: '🦒',
+            nominatimQueries: ['parc animalier', 'zoo', 'ferme pédagogique'],
+            promptDesc: 'les parcs animaliers, zoos, aquariums et fermes pédagogiques',
+            osm: 'nwr(around:{R},{LAT},{LON})["tourism"~"zoo|aquarium|animal"];nwr(around:{R},{LAT},{LON})["name"~"parc animalier|ferme pédagogique|aquarium",i];'
+        },
+        forests: {
+            label: 'Forêts & arbres millénaires',
+            icon: '🌲',
+            nominatimQueries: ['forêt', 'bois'],
+            promptDesc: 'les forêts remarquables, sentiers forestiers et arbres pluricentenaires',
+            osm: 'nwr(around:{R},{LAT},{LON})["landuse"="forest"]["name"];nwr(around:{R},{LAT},{LON})["natural"="wood"]["name"];nwr(around:{R},{LAT},{LON})["natural"="tree"]["name"];'
+        },
+        wetlands: {
+            label: 'Marais, tourbières & zones humides',
+            icon: '🪷',
+            nominatimQueries: ['marais', 'tourbière', 'étang'],
+            promptDesc: 'les marais, tourbières, roselières et zones humides aménagées',
+            osm: 'nwr(around:{R},{LAT},{LON})["natural"~"wetland|mud"]["name"];nwr(around:{R},{LAT},{LON})["landuse"="salt_pond"]["name"];'
+        },
+        volcanoes: {
+            label: 'Volcans & sites volcaniques',
+            icon: '🌋',
+            nominatimQueries: ['volcan', 'cratère'],
+            promptDesc: 'les volcans, anciens cratères et paysages d’origine volcanique',
+            osm: 'nwr(around:{R},{LAT},{LON})["natural"~"volcano|crater"];nwr(around:{R},{LAT},{LON})["geological"="volcanic"];nwr(around:{R},{LAT},{LON})["name"~"volcan|cratère|coulée de lave|orgues basaltiques",i];'
+        },
+        astronomy: {
+            label: 'Astronomie & observation du ciel',
+            icon: '🌌',
+            nominatimQueries: ['observatoire', 'planétarium'],
+            promptDesc: 'les observatoires astronomiques et planétariums',
+            osm: 'nwr(around:{R},{LAT},{LON})["man_made"="observatory"];nwr(around:{R},{LAT},{LON})["name"~"observatoire astronomique|planétarium|planetarium",i];'
+        },
+        hiking: {
+            label: 'Randonnées pédestres',
+            icon: '🥾',
+            nominatimQueries: ['sentier', 'randonnée'],
+            promptDesc: 'les départs de randonnées, sentiers balisés et boucles pédestres',
+            osm: 'nwr(around:{R},{LAT},{LON})["route"="hiking"]["name"];nwr(around:{R},{LAT},{LON})["highway"="trailhead"];nwr(around:{R},{LAT},{LON})["information"="trailhead"];'
+        },
+        cycling: {
+            label: 'Cyclotourisme & vélo',
+            icon: '🚴',
+            nominatimQueries: ['voie verte', 'véloroute', 'piste cyclable'],
+            promptDesc: 'les véloroutes, voies vertes et pistes cyclables touristiques',
+            osm: 'nwr(around:{R},{LAT},{LON})["route"="bicycle"]["name"];nwr(around:{R},{LAT},{LON})["route"="mtb"]["name"];nwr(around:{R},{LAT},{LON})["highway"="cycleway"]["name"];'
+        },
+        mtb: {
+            label: 'VTT & vélo électrique',
+            icon: '🚵',
+            nominatimQueries: ['location vélo', 'VTT'],
+            promptDesc: 'les circuits VTT et points de location de vélos',
+            osm: 'nwr(around:{R},{LAT},{LON})["route"="mtb"]["name"];nwr(around:{R},{LAT},{LON})["sport"="mountain_biking"];nwr(around:{R},{LAT},{LON})["amenity"="bicycle_rental"];'
+        },
+        horse: {
+            label: 'Équitation & balades à cheval',
+            icon: '🐴',
+            nominatimQueries: ['centre équestre', 'écurie'],
+            promptDesc: 'les centres équestres et promenades à cheval',
+            osm: 'nwr(around:{R},{LAT},{LON})["leisure"="horse_riding"];nwr(around:{R},{LAT},{LON})["sport"="equestrian"];nwr(around:{R},{LAT},{LON})["route"="horse"]["name"];'
+        },
+        canoe: {
+            label: 'Canoë, kayak & paddle',
+            icon: '🛶',
+            nominatimQueries: ['canoë', 'kayak', 'base nautique'],
+            promptDesc: 'les bases de canoë-kayak, loueurs de paddle et clubs nautiques',
+            osm: 'nwr(around:{R},{LAT},{LON})["canoe"="yes"];nwr(around:{R},{LAT},{LON})["sport"~"canoe|kayak"];nwr(around:{R},{LAT},{LON})["leisure"="water_sports"];'
+        },
+        fishing: {
+            label: 'Pêche & parcours de pêche',
+            icon: '🎣',
+            nominatimQueries: ['étang de pêche', 'pêche'],
+            promptDesc: 'les parcours et étangs de pêche',
+            osm: 'nwr(around:{R},{LAT},{LON})["leisure"="fishing"];nwr(around:{R},{LAT},{LON})["sport"="fishing"];nwr(around:{R},{LAT},{LON})["name"~"étang de pêche|parcours de pêche",i];'
+        },
+        climbing: {
+            label: 'Escalade & via ferrata',
+            icon: '🧗',
+            nominatimQueries: ['escalade', 'via ferrata', 'falaise'],
+            promptDesc: 'les sites d’escalade, falaises équipées et parcours de via ferrata',
+            osm: 'nwr(around:{R},{LAT},{LON})["sport"="climbing"];nwr(around:{R},{LAT},{LON})["climbing"~"yes|crag"];nwr(around:{R},{LAT},{LON})["via_ferrata"="yes"];nwr(around:{R},{LAT},{LON})["leisure"="climbing"];'
+        },
+        air_sports: {
+            label: 'Parapente & sports aériens',
+            icon: '🪂',
+            nominatimQueries: ['parapente', 'aérodrome'],
+            promptDesc: 'les sites de parapente et aérodromes de loisirs',
+            osm: 'nwr(around:{R},{LAT},{LON})["sport"~"paragliding|gliding|skydiving"];nwr(around:{R},{LAT},{LON})["aeroway"~"aerodrome|airstrip"]["name"];'
+        },
+        boat_trips: {
+            label: 'Promenades en bateau & croisières',
+            icon: '🚤',
+            nominatimQueries: ['port', 'embarcadère', 'croisière'],
+            promptDesc: 'les embarcadères, croisières touristiques et promenades fluviales',
+            osm: 'nwr(around:{R},{LAT},{LON})["tourism"="attraction"]["boat"="yes"];nwr(around:{R},{LAT},{LON})["amenity"="ferry_terminal"];nwr(around:{R},{LAT},{LON})["leisure"="marina"];'
+        },
+        tourist_trains: {
+            label: 'Trains touristiques & vélorails',
+            icon: '🚂',
+            nominatimQueries: ['train touristique', 'vélorail'],
+            promptDesc: 'les trains touristiques et vélorails',
+            osm: 'nwr(around:{R},{LAT},{LON})["railway"="preserved"];nwr(around:{R},{LAT},{LON})["railway"="station"]["tourism"="attraction"];nwr(around:{R},{LAT},{LON})["name"~"train touristique|vélorail|chemin de fer touristique",i];'
+        },
+        trails: {
+            label: 'Sentiers pédagogiques & parcours découverte',
+            icon: '🚶',
+            nominatimQueries: ['sentier découverte', 'sentier botanique'],
+            promptDesc: 'les sentiers d’interprétation et parcours pédagogiques',
+            osm: 'nwr(around:{R},{LAT},{LON})["information"~"trailhead|map"];nwr(around:{R},{LAT},{LON})["route"="foot"]["name"];nwr(around:{R},{LAT},{LON})["name"~"sentier découverte|parcours pédagogique|sentier botanique",i];'
+        },
+        picnic_sites: {
+            label: 'Aires de repos & pique-nique ombragées',
+            icon: '🧺',
+            nominatimQueries: ['aire de repos', 'aire de pique-nique'],
+            promptDesc: 'les aires de repos et espaces ombragés de pique-nique',
+            osm: 'nwr(around:{R},{LAT},{LON})["tourism"="picnic_site"];nwr(around:{R},{LAT},{LON})["leisure"="picnic_table"];nwr(around:{R},{LAT},{LON})["highway"="rest_area"];'
+        },
+        thermal: {
+            label: 'Thermes & stations thermales',
+            icon: '♨️',
+            nominatimQueries: ['thermes'],
+            promptDesc: 'les établissements thermaux et stations thermales',
+            osm: 'nwr(around:{R},{LAT},{LON})["healthcare"="thermal_baths"];nwr(around:{R},{LAT},{LON})["amenity"="public_bath"];nwr(around:{R},{LAT},{LON})["name"~"thermes|thermal|source chaude",i];'
+        },
+        spa: {
+            label: 'Spas, hammams & balnéothérapie',
+            icon: '💆',
+            nominatimQueries: ['spa', 'hammam'],
+            promptDesc: 'les spas, hammams et centres de balnéothérapie',
+            osm: 'nwr(around:{R},{LAT},{LON})["leisure"="spa"];nwr(around:{R},{LAT},{LON})["shop"="massage"];nwr(around:{R},{LAT},{LON})["name"~"spa|hammam|balnéothérapie",i];'
+        },
+        hot_springs: {
+            label: 'Sources naturelles & eaux chaudes',
+            icon: '💧',
+            nominatimQueries: ['source', 'fontaine'],
+            promptDesc: 'les sources naturelles, résurgences et fontaines remarquables',
+            osm: 'nwr(around:{R},{LAT},{LON})["natural"="spring"]["name"];nwr(around:{R},{LAT},{LON})["name"~"source thermale|source chaude|résurgence|fontaine",i];'
+        },
+        unusual_stays: {
+            label: 'Hébergements insolites',
+            icon: '🛖',
+            nominatimQueries: ['cabane', 'yourte', 'roulotte'],
+            promptDesc: 'les cabanes dans les arbres, yourtes, roulottes et hébergements atypiques',
+            osm: 'nwr(around:{R},{LAT},{LON})["tourism"~"chalet|camp_site|guest_house"]["name"];nwr(around:{R},{LAT},{LON})["name"~"cabane|yourte|roulotte|bulle|tipi|tiny house",i];'
+        },
+        camping_services: {
+            label: 'Campings & aires camping-car',
+            icon: '🚐',
+            nominatimQueries: ['camping', 'aire camping-car'],
+            promptDesc: 'les campings et aires de camping-car',
+            osm: 'nwr(around:{R},{LAT},{LON})["tourism"="camp_site"];nwr(around:{R},{LAT},{LON})["tourism"="caravan_site"];nwr(around:{R},{LAT},{LON})["amenity"="sanitary_dump_station"];'
+        },
+        antiques: {
+            label: 'Brocantes & antiquaires',
+            icon: '🏺',
+            nominatimQueries: ['brocante', 'antiquaire'],
+            promptDesc: 'les brocantes permanentes, antiquaires et dépôts-ventes',
+            osm: 'nwr(around:{R},{LAT},{LON})["shop"~"antiques|second_hand"];nwr(around:{R},{LAT},{LON})["name"~"brocante|antiquaire|marché aux puces|dépôt-vente",i];'
+        },
+        flea_markets: {
+            label: 'Marchés aux puces & vide-greniers',
+            icon: '🪑',
+            nominatimQueries: ['marché aux puces', 'brocante'],
+            promptDesc: 'les marchés aux puces et vide-greniers',
+            osm: 'nwr(around:{R},{LAT},{LON})["amenity"="marketplace"]["name"~"puces|brocante|vide-grenier|braderie",i];nwr(around:{R},{LAT},{LON})["name"~"vide-grenier|bourse aux collections|marché aux puces",i];'
+        },
+        crafts: {
+            label: 'Artisans & métiers d’art',
+            icon: '🧵',
+            nominatimQueries: ['poterie', 'artisanat', 'atelier'],
+            promptDesc: 'les ateliers d’artisans et métiers d’art',
+            osm: 'nwr(around:{R},{LAT},{LON})["craft"]["name"];nwr(around:{R},{LAT},{LON})["shop"="art"]["name"];nwr(around:{R},{LAT},{LON})["name"~"artisanat|atelier d.art|poterie|verrerie",i];'
+        },
+        wineries: {
+            label: 'Vignobles, caves & dégustations',
+            icon: '🍇',
+            nominatimQueries: ['cave', 'domaine viticole'],
+            promptDesc: 'les domaines viticoles, caves et dégustations',
+            osm: 'nwr(around:{R},{LAT},{LON})["craft"="winery"];nwr(around:{R},{LAT},{LON})["shop"="wine"];nwr(around:{R},{LAT},{LON})["landuse"="vineyard"]["name"];'
+        },
+        farms: {
+            label: 'Fermes & vente directe',
+            icon: '🚜',
+            nominatimQueries: ['ferme', 'producteur'],
+            promptDesc: 'les fermes ouvertes au public et exploitations en vente directe',
+            osm: 'nwr(around:{R},{LAT},{LON})["shop"="farm"];nwr(around:{R},{LAT},{LON})["tourism"="farm"];nwr(around:{R},{LAT},{LON})["name"~"ferme pédagogique|vente directe|ferme découverte",i];'
+        },
+        cheese: {
+            label: 'Fromageries & spécialités locales',
+            icon: '🧀',
+            nominatimQueries: ['fromagerie', 'fruitière'],
+            promptDesc: 'les fromageries, fruitières et coopératives laitières',
+            osm: 'nwr(around:{R},{LAT},{LON})["shop"="cheese"];nwr(around:{R},{LAT},{LON})["name"~"fromagerie|fruitière|cave d.affinage",i];'
+        },
+        honey: {
+            label: 'Miel & apiculture',
+            icon: '🍯',
+            nominatimQueries: ['miellerie', 'miel'],
+            promptDesc: 'les mielleries et apiculteurs',
+            osm: 'nwr(around:{R},{LAT},{LON})["name"~"miellerie|apiculteur|rucher pédagogique|miel",i];nwr(around:{R},{LAT},{LON})["shop"="farm"]["produce"~"honey|miel"];'
+        },
+        food_tours: {
+            label: 'Tables paysannes & fermes-auberges',
+            icon: '🥘',
+            nominatimQueries: ['ferme-auberge', 'auberge'],
+            promptDesc: 'les fermes-auberges et tables paysannes',
+            osm: 'nwr(around:{R},{LAT},{LON})["amenity"="restaurant"]["name"~"ferme-auberge|auberge paysanne|table paysanne",i];nwr(around:{R},{LAT},{LON})["tourism"="guest_house"]["name"~"ferme",i];'
+        },
+        theatre_shows: {
+            label: 'Théâtres & spectacles',
+            icon: '🎭',
+            nominatimQueries: ['théâtre', 'salle de spectacle'],
+            promptDesc: 'les théâtres et salles de spectacle',
+            osm: 'nwr(around:{R},{LAT},{LON})["amenity"~"theatre|arts_centre"];nwr(around:{R},{LAT},{LON})["leisure"="adult_gaming_centre"];'
+        },
+        concerts: {
+            label: 'Concerts & festivals musicaux',
+            icon: '🎶',
+            nominatimQueries: ['salle de concert'],
+            promptDesc: 'les salles de concert et lieux musicaux',
+            osm: 'nwr(around:{R},{LAT},{LON})["amenity"="music_venue"];nwr(around:{R},{LAT},{LON})["leisure"="music_venue"];nwr(around:{R},{LAT},{LON})["name"~"salle de concert|festival|scène musicale",i];'
+        },
+        science: {
+            label: 'Sciences & expériences interactives',
+            icon: '🧪',
+            nominatimQueries: ['planétarium', 'musée des sciences'],
+            promptDesc: 'les centres scientifiques et musées techniques',
+            osm: 'nwr(around:{R},{LAT},{LON})["tourism"="museum"]["subject"~"science|technology"];nwr(around:{R},{LAT},{LON})["name"~"centre scientifique|village des sciences|maison des sciences",i];'
+        },
+        escape_games: {
+            label: 'Escape games & jeux d’énigmes',
+            icon: '🧩',
+            nominatimQueries: ['escape game'],
+            promptDesc: 'les escape games et jeux d’énigmes',
+            osm: 'nwr(around:{R},{LAT},{LON})["leisure"="escape_game"];nwr(around:{R},{LAT},{LON})["name"~"escape game|jeu de piste|parcours énigme",i];'
+        },
+        amusement_parks: {
+            label: 'Parcs d’attractions & aventures',
+            icon: '🎢',
+            nominatimQueries: ['parc d\'attractions', 'accrobranche'],
+            promptDesc: 'les parcs d’attractions et parcs aventure',
+            osm: 'nwr(around:{R},{LAT},{LON})["tourism"="theme_park"];nwr(around:{R},{LAT},{LON})["leisure"~"water_park|amusement_arcade|adventure_park"];'
+        },
+        bridges: {
+            label: 'Ponts remarquables & ouvrages d’art',
+            icon: '🌉',
+            nominatimQueries: ['pont', 'viaduc', 'aqueduc'],
+            promptDesc: 'les ponts historiques, viaducs, aqueducs et barrages',
+            osm: 'nwr(around:{R},{LAT},{LON})["man_made"~"bridge|aqueduct|dam"]["name"];nwr(around:{R},{LAT},{LON})["historic"="bridge"];'
+        },
+        mines: {
+            label: 'Mines anciennes & sites miniers',
+            icon: '⛏️',
+            nominatimQueries: ['mine', 'carrière'],
+            promptDesc: 'les anciennes mines, carrières et musées de la mine',
+            osm: 'nwr(around:{R},{LAT},{LON})["man_made"~"mineshaft|adit|mining"];nwr(around:{R},{LAT},{LON})["historic"="mine"];nwr(around:{R},{LAT},{LON})["name"~"mine|carrière|chevalement",i];'
+        },
+        ports: {
+            label: 'Ports historiques & vieux quartiers maritimes',
+            icon: '⚓',
+            nominatimQueries: ['port', 'quai'],
+            promptDesc: 'les ports historiques, vieux ports et quartiers maritimes',
+            osm: 'nwr(around:{R},{LAT},{LON})["harbour"]["name"];nwr(around:{R},{LAT},{LON})["historic"~"harbour|dock"];nwr(around:{R},{LAT},{LON})["name"~"vieux port|port historique|arsenal",i];'
+        },
+        accessible: {
+            label: 'Sites accessibles PMR',
+            icon: '♿',
+            nominatimQueries: ['musée', 'parc', 'mairie'],
+            promptDesc: 'les sites touristiques disposant d’une accessibilité PMR',
+            osm: 'nwr(around:{R},{LAT},{LON})["wheelchair"~"yes|limited"]["tourism"];nwr(around:{R},{LAT},{LON})["wheelchair"~"yes|limited"]["amenity"];'
+        },
+        dog_friendly: {
+            label: 'Sorties acceptant les chiens',
+            icon: '🐕',
+            nominatimQueries: ['parc', 'forêt', 'plage'],
+            promptDesc: 'les parcs et espaces de promenade acceptant les chiens',
+            osm: 'nwr(around:{R},{LAT},{LON})["dog"~"yes|leashed"]["leisure"];nwr(around:{R},{LAT},{LON})["dog"~"yes|leashed"]["tourism"];'
+        },
+        free_outings: {
+            label: 'Sorties gratuites & petits budgets',
+            icon: '🆓',
+            nominatimQueries: ['parc', 'jardin', 'église', 'belvédère', 'lavoir'],
+            promptDesc: 'les lieux en accès libre, visites gratuites, promenades, panoramas et parcs publics',
+            osm: 'nwr(around:{R},{LAT},{LON})["access"="yes"]["tourism"];nwr(around:{R},{LAT},{LON})["fee"="no"]["tourism"];nwr(around:{R},{LAT},{LON})["fee"="no"]["leisure"];nwr(around:{R},{LAT},{LON})["leisure"="park"]["name"];nwr(around:{R},{LAT},{LON})["tourism"="viewpoint"];'
+        },
+        rainy_day: {
+            label: 'Activités quand il pleut',
+            icon: '🌧️',
+            nominatimQueries: ['musée', 'cinéma', 'médiathèque'],
+            promptDesc: 'les activités couvertes, musées, expositions et cinémas',
+            osm: 'nwr(around:{R},{LAT},{LON})["tourism"~"museum|gallery"];nwr(around:{R},{LAT},{LON})["amenity"~"cinema|theatre|arts_centre"];nwr(around:{R},{LAT},{LON})["leisure"~"bowling_alley|escape_game|sports_centre"];'
+        },
+        family: {
+            label: 'Sorties en famille',
+            icon: '👨‍👩‍👧',
+            nominatimQueries: ['parc', 'aire de jeux', 'parc animalier'],
+            promptDesc: 'les activités familiales, parcs, fermes pédagogiques et aires de jeux',
+            osm: 'nwr(around:{R},{LAT},{LON})["leisure"="playground"]["name"];nwr(around:{R},{LAT},{LON})["tourism"~"zoo|theme_park|museum"];nwr(around:{R},{LAT},{LON})["name"~"famille|enfants|ludique",i];'
+        },
+        photo_spots: {
+            label: 'Spots photo & points de vue',
+            icon: '📸',
+            nominatimQueries: ['point de vue', 'belvédère', 'château'],
+            promptDesc: 'les meilleurs points de vue et lieux photogéniques',
+            osm: 'nwr(around:{R},{LAT},{LON})["tourism"="viewpoint"];nwr(around:{R},{LAT},{LON})["artwork_type"];nwr(around:{R},{LAT},{LON})["name"~"point de vue|belvédère|panorama",i];'
+        },
+        tourist_info: {
+            label: 'Offices de tourisme & accueil',
+            icon: 'ℹ️',
+            nominatimQueries: ['office de tourisme'],
+            promptDesc: 'les offices de tourisme et points d’accueil des visiteurs',
+            osm: 'nwr(around:{R},{LAT},{LON})["office"="tourism"];nwr(around:{R},{LAT},{LON})["tourism"="information"];'
+        },
+        parking: {
+            label: 'Parkings & stationnement camping-car',
+            icon: '🅿️',
+            nominatimQueries: ['parking'],
+            promptDesc: 'les parkings publics et stationnements pour camping-cars',
+            osm: 'nwr(around:{R},{LAT},{LON})["amenity"="parking"]["name"];nwr(around:{R},{LAT},{LON})["tourism"="caravan_site"];'
+        },
+        public_services: {
+            label: 'Services pratiques & sanitaires',
+            icon: '🚻',
+            nominatimQueries: ['toilettes publiques', 'office de tourisme'],
+            promptDesc: 'les toilettes publiques, points d’eau et services utiles',
+            osm: 'nwr(around:{R},{LAT},{LON})["amenity"~"toilets|drinking_water|shower"];nwr(around:{R},{LAT},{LON})["tourism"="information"];'
+        },
+    };
+
+    let carteLeaflet = null;
+    let coucheMarqueursLeaflet = null;
+    let dernierCentreCarte = null;
+    let derniersLieuxCarte = [];
+    let dernierRayonCarte = 30000;
+
+    function initialiserCarteLeaflet(lat = 45.678, lon = 5.471, zoom = 11) {
+        const mapEl = document.getElementById("leafletMapCanvas");
+        if (!mapEl || typeof L === "undefined") return null;
+
+        if (!carteLeaflet) {
+            carteLeaflet = L.map("leafletMapCanvas").setView([lat, lon], zoom);
+            L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+                subdomains: "abc",
+                maxZoom: 19,
+                attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+                crossOrigin: true
+            }).addTo(carteLeaflet);
+            coucheMarqueursLeaflet = L.layerGroup().addTo(carteLeaflet);
+        } else {
+            setTimeout(() => carteLeaflet.invalidateSize(), 120);
+        }
+        return carteLeaflet;
+    }
+
+    function nettoyerIndicateursOnglets() {
+        document.querySelectorAll(".is-searching-badge").forEach(el => el.remove());
+        const banner = document.getElementById("mapLoadingBanner");
+        if (banner) banner.classList.add("hidden");
+    }
+
+    function marquerOngletEnRecherche(btn) {
+        nettoyerIndicateursOnglets();
+        if (btn) {
+            const span = document.createElement("span");
+            span.className = "is-searching-badge";
+            span.textContent = "⌛";
+            btn.appendChild(span);
+        }
+    }
+
+    function afficherRechercheEnCours(message = "Recherche en cours…", scrollVersCarte = true) {
+        const container = document.getElementById("resultsContainer");
+        const badge = document.getElementById("resultsCount");
+        const titre = document.getElementById("resultsTitle");
+        const mapNote = document.getElementById("mapStatusNote");
+        const banner = document.getElementById("mapLoadingBanner");
+        const bannerTxt = document.getElementById("mapLoadingText");
+
+        if (badge) badge.textContent = "⌛";
+        if (titre) titre.textContent = "⌛ Recherche en cours…";
+        if (banner && bannerTxt) {
+            bannerTxt.textContent = message;
+            banner.classList.remove("hidden");
+        }
+        if (mapNote) mapNote.innerHTML = `⌛ <strong>Recherche en cours…</strong> Patiente un instant, la carte affiche les résultats dès qu'ils sont trouvés.`;
+        if (container) {
+            container.innerHTML = `<div class="cv-loading" role="status" aria-live="polite"><span class="cv-hourglass" aria-hidden="true">⌛</span><span>${escapeHtml(message)}<small>Patiente quelques secondes, nous localisons les lieux sur la carte…</small></span></div>`;
+        }
+        if (scrollVersCarte) {
+            const carte = document.getElementById("interactiveMapCard");
+            if (carte) {
+                carte.scrollIntoView({ behavior: "smooth", block: "start" });
+            }
+            if (carteLeaflet) {
+                setTimeout(() => carteLeaflet.invalidateSize(), 150);
+            }
+        }
+    }
+
+    // Serveurs gratuits sans clé API (instances Overpass actives 2026)
+    const SERVEURS_OVERPASS_GRATUITS = [
+        { nom: "Private.coffee (miroir rapide)", url: "https://overpass.private.coffee/api/interpreter" },
+        { nom: "Dresel.systems (Europe)", url: "https://ovp.dresel.systems/api/interpreter" },
+        { nom: "Overpass FOSSGIS (Principal)", url: "https://overpass-api.de/api/interpreter" },
+        { nom: "VK Maps Overpass", url: "https://maps.vk.com/osm/tools/overpass/api/interpreter" }
+    ];
+
+    async function interrogerOverpassAvecSecours(query, container) {
+        for (let i = 0; i < SERVEURS_OVERPASS_GRATUITS.length; i++) {
+            const srv = SERVEURS_OVERPASS_GRATUITS[i];
+            if (container) {
+                container.innerHTML = `<div class="cv-loading"><span class="cv-hourglass">⏳</span><span>Recherche en cours (Serveur ${i + 1}/${SERVEURS_OVERPASS_GRATUITS.length} : ${escapeHtml(srv.nom)}…<small>Recherche en temps réel autour de ta position</small></span></div>`;
+            }
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), 7500);
+            try {
+                const response = await fetch(srv.url, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
+                    body: "data=" + encodeURIComponent(query),
+                    signal: controller.signal
+                });
+                clearTimeout(timer);
+                if (!response.ok) continue;
+                const text = await response.text();
+                if (text.trim().startsWith("<")) continue;
+                const json = JSON.parse(text);
+                if (json && Array.isArray(json.elements)) {
+                    return { ok: true, data: json, source: srv.nom };
+                }
+            } catch {
+                clearTimeout(timer);
+            }
+        }
+        return { ok: false, data: { elements: [] }, source: "aucun" };
+    }
+
+    // Serveur de secours gratuit Nominatim + Photon (Komoot) si tous les Overpass sont saturés
+    async function rechercherViaServeursSecoursNominatimPhoton(center, rayonMetres, motsCles, container) {
+        if (container) {
+            container.innerHTML = `<div class="cv-loading"><span class="cv-hourglass">⏳</span><span>Recherche en cours — Bascule automatique sur les serveurs Photon &amp; Nominatim…<small>Récupération des points d'intérêt réels à proximité</small></span></div>`;
+        }
+
+        const degLat = rayonMetres / 111320;
+        const degLon = rayonMetres / (111320 * Math.cos(center.lat * Math.PI / 180));
+        const minLon = (center.lon - degLon).toFixed(5);
+        const maxLon = (center.lon + degLon).toFixed(5);
+        const minLat = (center.lat - degLat).toFixed(5);
+        const maxLat = (center.lat + degLat).toFixed(5);
+
+        const requetes = (motsCles && motsCles.length > 0) ? motsCles.slice(0, 3) : ["parc", "monument"];
+        const seen = new Set();
+        const resultats = [];
+
+        for (const mot of requetes) {
+            // 1. Photon (Komoot - gratuit, rapide, sans clé API)
+            try {
+                const ctrlP = new AbortController();
+                const tP = setTimeout(() => ctrlP.abort(), 5000);
+                const photonUrl = `https://photon.komoot.io/api/?q=${encodeURIComponent(mot)}&lat=${center.lat}&lon=${center.lon}&limit=15&lang=fr`;
+                const resP = await fetch(photonUrl, { signal: ctrlP.signal });
+                clearTimeout(tP);
+                if (resP.ok) {
+                    const dataP = await resP.json();
+                    for (const feat of (dataP.features || [])) {
+                        const coords = feat.geometry?.coordinates;
+                        const props = feat.properties || {};
+                        if (!coords || !props.name) continue;
+                        if (modeActif === "explore" && estCommerceHorsSujet(null, themeActif, props.osm_key || "", props.osm_value || "")) continue;
+                        const lon = coords[0], lat = coords[1];
+                        const dist = distanceMetres(center.lat, center.lon, lat, lon);
+                        if (dist > rayonMetres) continue;
+                        const key = props.name.toLowerCase().trim() + "_" + lat.toFixed(3);
+                        if (seen.has(key)) continue;
+                        seen.add(key);
+                        resultats.push({
+                            isResto: modeActif === "resto",
+                            name: props.name,
+                            lat,
+                            lon,
+                            dist,
+                            desc: [props.osm_value, props.street].filter(Boolean).join(" • "),
+                            openingHours: "",
+                            phone: "",
+                            website: "",
+                            city: props.city || props.locality || "",
+                            adresse: [props.housenumber, props.street, props.city].filter(Boolean).join(" ")
+                        });
+                    }
+                }
+            } catch {}
+
+            // 2. Nominatim Bounded Search (gratuit, sans clé API)
+            try {
+                const ctrlN = new AbortController();
+                const tN = setTimeout(() => ctrlN.abort(), 5000);
+                const nomUrl = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(mot)}&viewbox=${minLon},${maxLat},${maxLon},${minLat}&bounded=1&limit=15&addressdetails=1`;
+                const resN = await fetch(nomUrl, { signal: ctrlN.signal });
+                clearTimeout(tN);
+                if (resN.ok) {
+                    const dataN = await resN.json();
+                    for (const item of (dataN || [])) {
+                        const lat = parseFloat(item.lat);
+                        const lon = parseFloat(item.lon);
+                        const rawName = (item.name || item.display_name?.split(",")[0] || "").trim();
+                        if (!rawName || isNaN(lat) || isNaN(lon)) continue;
+                        if (modeActif === "explore" && estCommerceHorsSujet(null, themeActif, item.class || "", item.type || "")) continue;
+                        const dist = distanceMetres(center.lat, center.lon, lat, lon);
+                        if (dist > rayonMetres) continue;
+                        const key = rawName.toLowerCase() + "_" + lat.toFixed(3);
+                        if (seen.has(key)) continue;
+                        seen.add(key);
+                        const addr = item.address || {};
+                        resultats.push({
+                            isResto: modeActif === "resto",
+                            name: rawName,
+                            lat,
+                            lon,
+                            dist,
+                            desc: item.type || "",
+                            openingHours: "",
+                            phone: "",
+                            website: "",
+                            city: addr.city || addr.town || addr.village || "",
+                            adresse: [addr.road, addr.city || addr.town || addr.village].filter(Boolean).join(", ")
+                        });
+                    }
+                }
+            } catch {}
+        }
+
+        return resultats.sort((a, b) => a.dist - b.dist);
+    }
+
+    function obtenirIconePourCarte() {
+        if (modeActif === "resto") return "🍽️";
+        if (modeActif === "sleep") return "🛏️";
+        const themeObj = THEMES[themeActif];
+        if (themeObj && themeObj.icon) return themeObj.icon;
+        const activeChip = document.querySelector("#themeChips .chip.active");
+        if (activeChip) {
+            const firstToken = activeChip.textContent.trim().split(/\s+/)[0];
+            if (firstToken) return firstToken;
+        }
+        return "📍";
+    }
+
+    function mettreAJourCarteTheme(center, lieux, rayonMetres, titreTheme, lieuLabel, scrollToMap = true) {
+        dernierCentreCarte = center;
+        derniersLieuxCarte = Array.isArray(lieux) ? lieux.slice(0, 35) : [];
+        dernierRayonCarte = rayonMetres || 30000;
+
+        const map = initialiserCarteLeaflet(center.lat, center.lon, 11);
+        const titleEl = document.getElementById("mapContextTitle");
+        const noteEl = document.getElementById("mapStatusNote");
+
+        if (titleEl) {
+            titleEl.textContent = `🗺️ Carte — ${titreTheme} depuis ${lieuLabel}`;
+        }
+
+        if (!map || !coucheMarqueursLeaflet) {
+            if (noteEl) noteEl.textContent = "Chargement de la carte indisponible hors ligne ; consulte les liens Google Maps sous chaque lieu.";
+            return;
+        }
+
+        coucheMarqueursLeaflet.clearLayers();
+
+        // Point rouge du Point 0 GPS
+        const gpsZeroIcon = L.divIcon({
+            className: "gps-zero-pin",
+            html: `<div style="width:18px;height:18px;border-radius:50%;background:#dc2626;border:3px solid #ffffff;box-shadow:0 2px 7px rgba(0,0,0,0.45);"></div>`,
+            iconSize: [18, 18],
+            iconAnchor: [9, 9]
+        });
+
+        L.marker([center.lat, center.lon], { icon: gpsZeroIcon, zIndexOffset: 1000 })
+            .addTo(coucheMarqueursLeaflet)
+            .bindPopup(`<strong>🔴 Point 0 GPS</strong><br>${escapeHtml(lieuLabel)}<br><small>${center.lat.toFixed(5)}, ${center.lon.toFixed(5)}</small>`);
+
+        const bounds = [[center.lat, center.lon]];
+        const activeThemeLogo = obtenirIconePourCarte();
+        const placesSorted = [...derniersLieuxCarte].sort((a, b) => (a.dist ?? 9999999) - (b.dist ?? 9999999));
+
+        placesSorted.forEach((item) => {
+            if (typeof item.lat !== "number" || typeof item.lon !== "number") return;
+
+            const distExacte = distanceMetres(center.lat, center.lon, item.lat, item.lon);
+            const distKmTxt = `+${(distExacte / 1000).toFixed(1)} km`;
+
+            const logoHtml = (themeActif === "e85_fuel" && modeActif !== "resto" && modeActif !== "sleep")
+                ? `<span style="background:#059669;color:#fff;padding:1px 5px;border-radius:6px;font-size:10px;font-weight:900;">⛽ E85</span>`
+                : `<span style="font-size:13px;line-height:1;">${activeThemeLogo}</span>`;
+
+            const pinHtml = `
+                <div class="spot-pin-pill">
+                    ${logoHtml}
+                    <span>${escapeHtml(item.name)}</span>
+                    <span class="spot-pin-dist">${escapeHtml(distKmTxt)}</span>
+                </div>
+            `;
+
+            const spotIcon = L.divIcon({
+                className: "spot-pin-custom",
+                html: pinHtml,
+                iconSize: [0, 0],
+                iconAnchor: [0, 0]
+            });
+
+            const gmapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(item.name + " " + (item.city || item.adresse || lieuLabel))}`;
+            const popupHtml = `
+                <div style="min-width:185px;font-size:12.5px;line-height:1.4;">
+                    <strong>${activeThemeLogo} ${escapeHtml(item.name)}</strong><br>
+                    <span style="color:#176b58;font-weight:800;">📏 Distance GPS : ${escapeHtml(distKmTxt)} (${formatDistance(distExacte)})</span><br>
+                    ${item.adresse || item.city ? `<span style="color:#475569;">📍 ${escapeHtml(item.adresse || item.city)}</span><br>` : ""}
+                    <a href="${gmapsUrl}" target="_blank" rel="noopener" style="display:inline-block;margin-top:5px;font-weight:700;color:#1d4ed8;">🗺️ Itinéraire Google Maps →</a>
+                </div>
+            `;
+
+            L.marker([item.lat, item.lon], { icon: spotIcon })
+                .addTo(coucheMarqueursLeaflet)
+                .bindPopup(popupHtml);
+
+            bounds.push([item.lat, item.lon]);
+        });
+
+        setTimeout(() => {
+            map.invalidateSize();
+            if (bounds.length > 1) {
+                map.fitBounds(bounds, { padding: [45, 45], maxZoom: 14 });
+            } else if (bounds.length === 1) {
+                map.setView(bounds[0], 13);
+            } else {
+                map.setView([center.lat, center.lon], 12);
+            }
+        }, 120);
+
+        if (noteEl) {
+            noteEl.textContent = `${placesSorted.length} endroit(s) pour « ${titreTheme} » autour de ${lieuLabel}, affichés avec icône, nom et distance (+km) depuis ton point GPS.`;
+        }
+
+        if (scrollToMap) {
+            setTimeout(() => {
+                const carte = document.getElementById("interactiveMapCard");
+                if (carte) {
+                    carte.scrollIntoView({ behavior: "smooth", block: "start" });
+                }
+                if (map) map.invalidateSize();
+            }, 350);
+        }
+    }
+
+    function centrerCarteSurGpsEtLieux() {
+        if (!dernierCentreCarte) {
+            showToast("Lance d'abord une recherche ou active le GPS 🎯");
+            return;
+        }
+        mettreAJourCarteTheme(
+            dernierCentreCarte,
+            derniersLieuxCarte,
+            dernierRayonCarte,
+            document.getElementById("mapContextTitle")?.textContent.replace(/^🗺️ Carte — /, "") || "Thème",
+            document.getElementById("ville")?.value.trim() || "Point GPS"
+        );
+    }
+
+    function zoomerSurLieuCarte(lat, lon, nom) {
+        const map = initialiserCarteLeaflet(lat, lon, 15);
+        if (!map) return;
+        document.getElementById("interactiveMapCard")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        setTimeout(() => {
+            map.invalidateSize();
+            map.setView([lat, lon], 15);
+        }, 150);
+        showToast(`📍 Centré sur ${nom}`);
+    }
+
+    window.onload = function () {
+        chargerLieuxFavoris();
+        genererPrompt();
+        initialiserCarteLeaflet(45.678, 5.471, 10);
+    };
+
+    function showToast(msg) {
+        const t = document.getElementById("toast");
+        t.textContent = msg;
+        t.classList.add("show");
+        setTimeout(() => t.classList.remove("show"), 3200);
+    }
+
+    function switchMode(newMode) {
+        modeActif = newMode;
+        document.getElementById("tabExplore").classList.toggle("active", newMode === "explore");
+        document.getElementById("tabResto").classList.toggle("active", newMode === "resto");
+        document.getElementById("tabSleep").classList.toggle("active", newMode === "sleep");
+        document.getElementById("tabCombo").classList.toggle("active", newMode === "combo");
+
+        document.getElementById("exploreSection").classList.toggle("hidden", newMode === "resto" || newMode === "sleep");
+        document.getElementById("restoSection").classList.toggle("hidden", newMode === "explore" || newMode === "sleep");
+        document.getElementById("sleepSection").classList.toggle("hidden", newMode !== "sleep");
+        document.getElementById("comboSection").classList.toggle("hidden", newMode !== "combo");
+
+        document.getElementById("exploreButtons").classList.toggle("hidden", newMode !== "explore");
+        document.getElementById("restoButtons").classList.toggle("hidden", newMode !== "resto");
+        document.getElementById("sleepButtons").classList.toggle("hidden", newMode !== "sleep");
+        document.getElementById("comboButtons").classList.toggle("hidden", newMode !== "combo");
+
+        genererPrompt();
+        if ((newMode === "resto" || newMode === "sleep") && (document.getElementById("ville").value.trim() || coordsActuelles)) {
+            const tabBtn = document.getElementById(newMode === "resto" ? "tabResto" : "tabSleep");
+            marquerOngletEnRecherche(tabBtn);
+            rechercherCarteDirecte();
+        }
+    }
+
+    function effacerCriteres(updatePrompt = false) {
+        const input = document.getElementById("criteres");
+        if (input && input.value !== "") {
+            input.value = "";
+            if (updatePrompt) genererPrompt();
+        }
+    }
+
+    function reinitialiserRecherche() {
+        coordsActuelles = null;
+        gpsActifSurChamp = false;
+        const inpReset = document.getElementById("ville");
+        inpReset.value = "";
+        inpReset.classList.remove("gps-input-found");
+        document.getElementById("gpsStatus").textContent = "Saisis une ville, choisis un raccourci ou appuie sur 🎯 pour le GPS.";
+
+        document.getElementById("rayon").value = "30000";
+        document.getElementById("moment").selectedIndex = 0;
+        document.getElementById("accesBudget").selectedIndex = 0;
+
+        resetTheme();
+        resetRestoEnvie();
+        resetSleepType();
+        effacerCriteres(false);
+
+        document.getElementById("resultsTitle").textContent = "Résultats trouvés";
+        document.getElementById("resultsCount").textContent = "0";
+        document.getElementById("resultsContainer").innerHTML = `
+            <div class="empty-state">
+                Recherche réinitialisée. Choisis un mode en haut, indique un lieu ou active le GPS 🎯, puis lance ta recherche.
+            </div>
+        `;
+
+        genererPrompt();
+        showToast("🔄 Recherche réinitialisée");
+    }
+
+    function effacerChampLieu() {
+        coordsActuelles = null;
+        gpsActifSurChamp = false;
+        const inp = document.getElementById("ville");
+        inp.value = "";
+        inp.classList.remove("gps-input-found");
+        document.getElementById("gpsStatus").textContent = "✏️ Saisie manuelle : tape une ville ou un lieu-dit.";
+        genererPrompt();
+        inp.focus();
+    }
+
+    function gererFocusLieu() {
+        if (gpsActifSurChamp) {
+            coordsActuelles = null;
+            gpsActifSurChamp = false;
+            const inp = document.getElementById("ville");
+            inp.value = "";
+            inp.classList.remove("gps-input-found");
+            document.getElementById("gpsStatus").textContent = "✏️ Position GPS effacée — saisis ta ville ou ton lieu-dit.";
+            genererPrompt();
+        }
+    }
+
+    let minuteurScrollLieu = null;
+
+    function obtenirCibleThemesActuelle() {
+        return document.getElementById(
+            modeActif === "resto" ? "restoSection" :
+            modeActif === "sleep" ? "sleepSection" :
+            modeActif === "combo" ? "comboSection" : "exploreSection"
+        );
+    }
+
+    function allerVersSectionThemes(delay = 140) {
+        if (minuteurScrollLieu) clearTimeout(minuteurScrollLieu);
+        minuteurScrollLieu = setTimeout(() => {
+            const cible = obtenirCibleThemesActuelle();
+            if (cible && !cible.classList.contains("hidden")) {
+                cible.scrollIntoView({ behavior: "smooth", block: "start" });
+                const premierFocus = cible.querySelector("button, input, summary");
+                if (premierFocus) {
+                    premierFocus.focus({ preventScroll: true });
+                }
+            }
+        }, delay);
+    }
+
+    function validerLieuEtAllerAuxThemes() {
+        const inp = document.getElementById("ville");
+        if (!inp) return;
+        const val = inp.value.trim();
+        if (!val) {
+            showToast("Tape d'abord le nom d'une ville avant d'appuyer sur Entrée");
+            return;
+        }
+        inp.classList.add("gps-input-found");
+        document.getElementById("gpsStatus").innerHTML = `📍 Ville validée : <span class="gps-city-found">${escapeHtml(val)}</span>`;
+        inp.blur();
+        genererPrompt();
+        allerVersSectionThemes(140);
+    }
+
+    function gererToucheLieu(event) {
+        if (event.key === "Enter" || event.keyCode === 13) {
+            event.preventDefault();
+            validerLieuEtAllerAuxThemes();
+        }
+    }
+
+    function onLieuManuel() {
+        coordsActuelles = null;
+        gpsActifSurChamp = false;
+        if (minuteurScrollLieu) clearTimeout(minuteurScrollLieu);
+        const inp = document.getElementById("ville");
+        inp.classList.remove("gps-input-found");
+        const val = inp.value.trim();
+        if (val) {
+            document.getElementById("gpsStatus").textContent = "✏️ Saisie en cours : « " + val + " » — appuie sur Entrée (↵) pour valider";
+        } else {
+            document.getElementById("gpsStatus").textContent = "Saisis une ville, choisis un raccourci ou appuie sur 🎯 pour le GPS.";
+        }
+        genererPrompt();
+    }
+
+    function definirLieuRapide(nomLieu) {
+        coordsActuelles = null;
+        gpsActifSurChamp = false;
+        const inp = document.getElementById("ville");
+        inp.value = nomLieu;
+        inp.classList.add("gps-input-found");
+        document.getElementById("gpsStatus").innerHTML = `📍 Lieu sélectionné : <span class="gps-city-found">${escapeHtml(nomLieu)}</span>`;
+        genererPrompt();
+        allerVersSectionThemes(180);
+    }
+
+    function chargerLieuxFavoris() {
+        try {
+            const favs = JSON.parse(localStorage.getItem("curiovoyage_fav_places") || "[]");
+            const bar = document.getElementById("quickPlacesBar");
+            if (!bar || favs.length === 0) return;
+            favs.forEach(nom => {
+                const btn = document.createElement("button");
+                btn.type = "button";
+                btn.className = "place-pill";
+                btn.textContent = "⭐ " + nom;
+                btn.onclick = () => definirLieuRapide(nom);
+                bar.appendChild(btn);
+            });
+        } catch {}
+    }
+
+    function enregistrerLieuFavori() {
+        const ville = document.getElementById("ville").value.trim();
+        if (!ville) {
+            showToast("Saisis d'abord une ville à mémoriser");
+            return;
+        }
+        try {
+            const favs = JSON.parse(localStorage.getItem("curiovoyage_fav_places") || "[]");
+            if (!favs.includes(ville)) {
+                favs.unshift(ville);
+                localStorage.setItem("curiovoyage_fav_places", JSON.stringify(favs.slice(0, 6)));
+                const bar = document.getElementById("quickPlacesBar");
+                const btn = document.createElement("button");
+                btn.type = "button";
+                btn.className = "place-pill";
+                btn.textContent = "⭐ " + ville;
+                btn.onclick = () => definirLieuRapide(ville);
+                bar.appendChild(btn);
+            }
+            showToast(`⭐ "${ville}" ajouté aux raccourcis`);
+        } catch {
+            showToast("Raccourci enregistré pour cette session");
+        }
+    }
+
+    async function selectTheme(btn, autoScroll = true) {
+        document.querySelectorAll("#themeChips .chip").forEach(c => c.classList.remove("active"));
+        btn.classList.add("active");
+        themeActif = btn.dataset.id || "all";
+        genererPrompt();
+        if (autoScroll) marquerOngletEnRecherche(btn);
+        afficherRechercheEnCours("⌛ Recherche en cours… localisation des lieux sur la carte", autoScroll);
+
+        const ville = document.getElementById("ville").value.trim();
+        if (!ville && !coordsActuelles && navigator.geolocation) {
+            showToast("⏳ Recherche en cours… récupération de ta position GPS");
+            navigator.geolocation.getCurrentPosition(
+                async (pos) => {
+                    const lat = pos.coords.latitude;
+                    const lon = pos.coords.longitude;
+                    coordsActuelles = { lat, lon };
+                    let nomLieuTrouve = `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
+                    try {
+                        const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}&zoom=16&addressdetails=1`);
+                        const data = await res.json();
+                        const addr = data.address || {};
+                        const lieuDit = addr.hamlet || addr.suburb || addr.neighbourhood || "";
+                        const commune = addr.city || addr.town || addr.village || addr.municipality || "";
+                        const cp = addr.postcode || "";
+                        const parts = [];
+                        if (lieuDit && lieuDit !== commune) parts.push(lieuDit);
+                        if (commune) parts.push(`${commune} ${cp}`.trim());
+                        if (parts.length > 0) nomLieuTrouve = parts.join(" — ");
+                    } catch {}
+                    gpsActifSurChamp = true;
+                    const inp = document.getElementById("ville");
+                    inp.value = nomLieuTrouve;
+                    inp.classList.add("gps-input-found");
+                    document.getElementById("gpsStatus").innerHTML = `📍 Position trouvée : <span class="gps-city-found">${escapeHtml(nomLieuTrouve)}</span>`;
+                    rechercherCarteDirecte();
+                },
+                () => {
+                    nettoyerIndicateursOnglets();
+                    const c = document.getElementById("resultsContainer");
+                    const b = document.getElementById("resultsCount");
+                    if (b) b.textContent = "0";
+                    if (c) c.innerHTML = `<div class="empty-state">📍 Je n'ai pas pu obtenir ta position. Saisis une ville dans le champ de recherche, puis relance.</div>`;
+                },
+                { enableHighAccuracy: true, timeout: 6000 }
+            );
+            return;
+        }
+
+        if (ville || coordsActuelles) {
+            rechercherCarteDirecte();
+        } else {
+            const c = document.getElementById("resultsContainer");
+            const b = document.getElementById("resultsCount");
+            if (b) b.textContent = "0";
+            if (c) c.innerHTML = `<div class="empty-state">📍 Pour afficher les lieux sur la carte, indique une ville ou autorise la localisation GPS.</div>`;
+        }
+    }
+
+    function resetTheme(autoScroll = false) {
+        const firstBtn = document.querySelector('#themeChips .chip[data-id="all"]');
+        if (firstBtn) {
+            document.querySelectorAll("#themeChips .chip").forEach(c => c.classList.remove("active"));
+            firstBtn.classList.add("active");
+            themeActif = "all";
+            genererPrompt();
+            if (autoScroll) selectTheme(firstBtn, true);
+        }
+    }
+
+    function toggleEnvie(btn, cat, autoSearch = true) {
+        document.querySelectorAll("#restoChips .resto-chip").forEach(c => c.classList.remove("active"));
+        btn.classList.add("active");
+        filtreCategorieOSM = cat;
+
+        const labels = {
+            "": "",
+            "regional": "cuisine traditionnelle et régionale",
+            "seafood": "poisson et fruits de mer",
+            "pizza": "pizza ou cuisine italienne",
+            "burger": "burger ou restauration rapide",
+            "asian": "cuisine asiatique ou du monde"
+        };
+        document.getElementById("envie").value = labels[cat] || "";
+        genererPrompt();
+        if (autoSearch && (document.getElementById("ville").value.trim() || coordsActuelles)) {
+            marquerOngletEnRecherche(btn);
+            rechercherCarteDirecte();
+        }
+    }
+
+    function resetRestoEnvie() {
+        const firstBtn = document.querySelector("#restoChips .resto-chip");
+        if (firstBtn) toggleEnvie(firstBtn, "", false);
+    }
+
+    function toggleSleep(btn, cat, autoSearch = true) {
+        document.querySelectorAll("#sleepChips .sleep-chip").forEach(c => c.classList.remove("active"));
+        btn.classList.add("active");
+        filtreSleepOSM = cat;
+
+        const labels = {
+            "": "",
+            "budget_hotel": "hôtel économique bon marché (1 ou 2 étoiles, type B&B, Ibis Budget, Première Classe, Fasthôtel)",
+            "hotel": "hôtel confortable (2 à 4 étoiles)",
+            "gite": "gîte rural, location de vacances ou meublé",
+            "guesthouse": "chambre d'hôtes",
+            "camping": "camping, mobil-home ou aire d'accueil"
+        };
+        document.getElementById("envieDormir").value = labels[cat] || "";
+        genererPrompt();
+        if (autoSearch && (document.getElementById("ville").value.trim() || coordsActuelles)) {
+            marquerOngletEnRecherche(btn);
+            rechercherCarteDirecte();
+        }
+    }
+
+    function resetSleepType() {
+        const firstBtn = document.querySelector("#sleepChips .sleep-chip");
+        if (firstBtn) toggleSleep(firstBtn, "", false);
+    }
+
+    function obtenirGPS() {
+        const status = document.getElementById("gpsStatus");
+        const villeInput = document.getElementById("ville");
+        if (!navigator.geolocation) {
+            status.textContent = "❌ Géolocalisation non supportée sur cet appareil.";
+            return;
+        }
+        status.innerHTML = `<span class="cv-hourglass" style="font-size:1rem;">⏳</span> <strong>Recherche de ta position GPS en cours…</strong>`;
+
+        navigator.geolocation.getCurrentPosition(
+            async (pos) => {
+                const lat = pos.coords.latitude;
+                const lon = pos.coords.longitude;
+                coordsActuelles = { lat, lon };
+                status.innerHTML = `<span class="cv-hourglass" style="font-size:1rem;">⏳</span> GPS capté (${lat.toFixed(4)}, ${lon.toFixed(4)}). Identification de la commune…`;
+
+                let nomLieuTrouve = `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
+                try {
+                    const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}&zoom=16&addressdetails=1`);
+                    const data = await res.json();
+                    const addr = data.address || {};
+                    const lieuDit = addr.hamlet || addr.suburb || addr.neighbourhood || addr.quarter || "";
+                    const commune = addr.city || addr.town || addr.village || addr.municipality || "";
+                    const cp = addr.postcode || "";
+                    const labelParts = [];
+                    if (lieuDit && lieuDit !== commune) labelParts.push(lieuDit);
+                    if (commune) labelParts.push(`${commune} ${cp}`.trim());
+                    if (labelParts.length > 0) {
+                        nomLieuTrouve = labelParts.join(" — ");
+                    }
+                } catch {}
+
+                gpsActifSurChamp = true;
+                villeInput.value = nomLieuTrouve;
+                villeInput.classList.add("gps-input-found");
+                status.innerHTML = `📍 Position trouvée : <span class="gps-city-found">${escapeHtml(nomLieuTrouve)}</span> <small>(${lat.toFixed(4)}, ${lon.toFixed(4)})</small>`;
+                genererPrompt();
+                mettreAJourCarteTheme(coordsActuelles, [], parseInt(document.getElementById("rayon").value, 10), "Ta position GPS", nomLieuTrouve, false);
+                const cibleThemes = document.getElementById(
+                    modeActif === "resto" ? "restoSection" :
+                    modeActif === "sleep" ? "sleepSection" :
+                    modeActif === "combo" ? "comboSection" : "exploreSection"
+                );
+                if (cibleThemes) {
+                    setTimeout(() => {
+                        cibleThemes.scrollIntoView({ behavior: "smooth", block: "start" });
+                    }, 180);
+                }
+            },
+            () => {
+                status.textContent = "⚠️ Accès GPS refusé ou indisponible. Saisis une ville manuellement.";
+            },
+            { enableHighAccuracy: true, timeout: 10000 }
+        );
+    }
+
+    async function resoudreCoordonnees() {
+        if (coordsActuelles) return coordsActuelles;
+
+        const ville = document.getElementById("ville").value.trim();
+        if (!ville) {
+            throw new Error("Merci d'indiquer une ville ou d'activer le GPS.");
+        }
+
+        const m = ville.match(/^\s*(-?\d+(?:[.,]\d+)?)\s*[,;\s]\s*(-?\d+(?:[.,]\d+)?)\s*$/);
+        if (m) {
+            coordsActuelles = {
+                lat: parseFloat(m[1].replace(",", ".")),
+                lon: parseFloat(m[2].replace(",", "."))
+            };
+            return coordsActuelles;
+        }
+
+        // Essai 1 : Nominatim, Essai 2 : Photon (secours géocodage)
+        let resolvedLat = null, resolvedLon = null, displayName = ville;
+        try {
+            const url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(ville)}&limit=1`;
+            const res = await fetch(url);
+            if (res.ok) {
+                const data = await res.json();
+                if (data && data.length > 0) {
+                    resolvedLat = parseFloat(data[0].lat);
+                    resolvedLon = parseFloat(data[0].lon);
+                    displayName = (data[0].display_name || ville).split(",")[0].trim() || ville;
+                }
+            }
+        } catch {}
+
+        if (resolvedLat === null) {
+            try {
+                const resP = await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(ville)}&limit=1&lang=fr`);
+                if (resP.ok) {
+                    const dataP = await resP.json();
+                    const feat = dataP.features?.[0];
+                    if (feat) {
+                        resolvedLon = feat.geometry.coordinates[0];
+                        resolvedLat = feat.geometry.coordinates[1];
+                        displayName = feat.properties?.name || ville;
+                    }
+                }
+            } catch {}
+        }
+
+        if (resolvedLat === null || isNaN(resolvedLat)) {
+            throw new Error(`Lieu introuvable pour "${ville}".`);
+        }
+
+        coordsActuelles = {
+            lat: resolvedLat,
+            lon: resolvedLon,
+            cityName: displayName
+        };
+
+        const statusEl = document.getElementById("gpsStatus");
+        if (statusEl) {
+            statusEl.innerHTML = `✅ Lieu localisé : <span class="gps-city-found">${escapeHtml(displayName)}</span> (${resolvedLat.toFixed(4)}, ${resolvedLon.toFixed(4)})`;
+        }
+        return coordsActuelles;
+    }
+
+    const THEMES_COMMERCIAUX = new Set([
+        "markets_terroir", "market", "brasseries_restos", "truck_stops",
+        "discount_stores", "e85_fuel", "lodging", "antiques",
+        "flea_markets", "crafts", "wineries", "farms", "cheese",
+        "honey", "food_tours", "camping_services", "unusual_stays",
+        "casinos", "cinema_leisure", "spa", "thermal"
+    ]);
+
+    function estCommerceHorsSujet(tags, themeId, fallbackClass = "", fallbackType = "") {
+        if (THEMES_COMMERCIAUX.has(themeId)) return false;
+        const t = tags || {};
+        // Exclure explicitement les commerces, boutiques, restaurants, bars, agences, bureaux, artisans commerciaux
+        if (t.shop) return true;
+        if (t.office && t.office !== "tourism") return true;
+        if (t.amenity && /^(restaurant|fast_food|cafe|bar|pub|biergarten|ice_cream|bank|pharmacy|supermarket|convenience|marketplace|fuel|car_repair|hairdresser|beauty|clothes|bakery|butcher|florist|real_estate)$/i.test(t.amenity)) {
+            return true;
+        }
+        if (fallbackClass && /^(shop|office)$/i.test(fallbackClass)) return true;
+        if (fallbackClass === "amenity" && /^(restaurant|fast_food|cafe|bar|pub|bank|pharmacy|supermarket|convenience|fuel)$/i.test(fallbackType)) {
+            return true;
+        }
+        return false;
+    }
+
+    function distanceMetres(lat1, lon1, lat2, lon2) {
+        const R = 6371000;
+        const toRad = d => (d * Math.PI) / 180;
+        const dLat = toRad(lat2 - lat1);
+        const dLon = toRad(lon2 - lon1);
+        const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+        return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+    }
+
+    function formatDistance(m) {
+        return m < 1000 ? `${m} m` : `${(m / 1000).toFixed(1)} km`;
+    }
+
+    function escapeHtml(str) {
+        return String(str)
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;");
+    }
+
+    function escapeAttr(url) {
+        const trimmed = String(url).trim();
+        return /^https?:\/\//i.test(trimmed) ? escapeHtml(trimmed) : "#";
+    }
+
+    function correspondEnvie(tags, envieTexte) {
+        const cuisine = (tags.cuisine || "").toLowerCase();
+        const nom = (tags.name || "").toLowerCase();
+        const texteLibre = (envieTexte || "").toLowerCase().trim();
+
+        if (filtreCategorieOSM === "seafood") {
+            return cuisine.includes("seafood") || cuisine.includes("fish") || nom.includes("mer") || nom.includes("poisson") || nom.includes("huître") || nom.includes("coquillage");
+        }
+        if (filtreCategorieOSM === "pizza") {
+            return cuisine.includes("pizza") || cuisine.includes("italian") || nom.includes("pizza") || nom.includes("pizzeria");
+        }
+        if (filtreCategorieOSM === "burger") {
+            return cuisine.includes("burger") || cuisine.includes("fast_food") || nom.includes("burger");
+        }
+        if (filtreCategorieOSM === "asian") {
+            return cuisine.includes("asian") || cuisine.includes("chinese") || cuisine.includes("japanese") || cuisine.includes("sushi") || cuisine.includes("thai") || cuisine.includes("vietnamese");
+        }
+        if (filtreCategorieOSM === "regional") {
+            return cuisine.includes("regional") || cuisine.includes("french") || !cuisine;
+        }
+
+        if (!texteLibre) return true;
+        const mots = texteLibre.split(/[\s,;/]+/).filter(m => m.length >= 3);
+        if (mots.length === 0) return true;
+        return mots.some(m => cuisine.includes(m) || nom.includes(m));
+    }
+
+    function estimerGammePrixHebergement(tags) {
+        const tourism = (tags.tourism || "").toLowerCase();
+        const nom = (tags.name || "").toLowerCase();
+        const brand = (tags.brand || "").toLowerCase();
+        const stars = parseInt(tags.stars || "0", 10);
+
+        if (tourism === "camp_site" || tourism === "caravan_site" || nom.includes("camping") || nom.includes("aire")) {
+            return { rang: 1, badge: "€ • Plein air / Camping", labelType: "Camping / Aire" };
+        }
+        if (tourism === "hostel" || nom.includes("auberge de jeunesse") || nom.includes("foyer")) {
+            return { rang: 2, badge: "€ • Auberge / Économique", labelType: "Auberge" };
+        }
+        if (
+            stars === 1 || stars === 2 ||
+            /ibis budget|premi[eè]re classe|b&b|fasth[oô]tel|formule 1|hotel f1|bonsa[iï]|balladins|ace h[oô]tel|eklo|brit hotel/i.test(nom + " " + brand)
+        ) {
+            return { rang: 3, badge: "€ • Hôtel économique" + (stars ? ` (${stars}★)` : ""), labelType: "Hôtel économique" };
+        }
+        if (tourism === "chalet" || tourism === "apartment" || nom.includes("gîte") || nom.includes("gite") || nom.includes("meublé") || nom.includes("résidence")) {
+            return { rang: 4, badge: "€€ • Gîte / Meublé", labelType: "Gîte / Location" };
+        }
+        if (tourism === "guest_house" || nom.includes("chambre d'hôtes") || nom.includes("chambres d'hôtes") || nom.includes("maison d'hôtes")) {
+            return { rang: 5, badge: "€€ • Chambre d'hôtes", labelType: "Chambre d'hôtes" };
+        }
+        if (stars === 3 || tourism === "motel") {
+            return { rang: 6, badge: "€€ • Hôtel" + (stars ? ` (${stars}★)` : ""), labelType: "Hôtel" };
+        }
+        if (stars >= 4 || nom.includes("château") || nom.includes("spa") || nom.includes("resort") || nom.includes("mercure") || nom.includes("novotel") || nom.includes("best western")) {
+            return { rang: 8, badge: "€€€ • Hôtel confort / standing" + (stars ? ` (${stars}★)` : ""), labelType: "Hôtel standing" };
+        }
+        return { rang: 7, badge: "€€ • Hôtel / Hébergement", labelType: "Hébergement" };
+    }
+
+    function correspondHebergement(tags, envieTexte) {
+        const tourism = (tags.tourism || "").toLowerCase();
+        const nom = (tags.name || "").toLowerCase();
+        const brand = (tags.brand || "").toLowerCase();
+        const stars = parseInt(tags.stars || "0", 10);
+        const texteLibre = (envieTexte || "").toLowerCase().trim();
+
+        if (filtreSleepOSM === "budget_hotel") {
+            return (tourism === "hotel" || tourism === "motel" || tourism === "hostel") &&
+                (stars === 1 || stars === 2 || /ibis budget|premi[eè]re classe|b&b|fasth[oô]tel|formule 1|hotel f1|bonsa[iï]|balladins|ace h[oô]tel|eklo/i.test(nom + " " + brand) || (!stars && tourism === "motel"));
+        }
+        if (filtreSleepOSM === "hotel") {
+            return tourism === "hotel" || tourism === "motel" || nom.includes("hôtel") || nom.includes("hotel");
+        }
+        if (filtreSleepOSM === "gite") {
+            return tourism === "chalet" || tourism === "apartment" || nom.includes("gîte") || nom.includes("gite") || nom.includes("meublé") || nom.includes("location");
+        }
+        if (filtreSleepOSM === "guesthouse") {
+            return tourism === "guest_house" || nom.includes("hôtes") || nom.includes("hotes");
+        }
+        if (filtreSleepOSM === "camping") {
+            return tourism === "camp_site" || tourism === "caravan_site" || nom.includes("camping");
+        }
+
+        if (!texteLibre) return true;
+        const mots = texteLibre.split(/[\s,;/]+/).filter(m => m.length >= 3 && !["bon", "marché", "économique", "étoiles", "type"].includes(m));
+        if (mots.length === 0) return true;
+        return mots.some(m => tourism.includes(m) || nom.includes(m) || brand.includes(m));
+    }
+
+    async function interrogerWikidataSepultures(center, rayonKm) {
+        const endpoint = "https://query.wikidata.org/sparql";
+        const sparql = `
+          SELECT DISTINCT ?person ?personLabel ?personDescription ?birth ?death ?burialPlaceLabel ?cityLabel ?coord ?article WHERE {
+            SERVICE wikibase:around {
+              ?burialPlace wdt:P625 ?coord1.
+              bd:serviceParam wikibase:center "Point(${center.lon} ${center.lat})"^^geo:wktLiteral.
+              bd:serviceParam wikibase:radius "${rayonKm}".
+            }
+            ?person wdt:P31 wd:Q5;
+                    wdt:P119 ?burialPlace.
+            OPTIONAL { ?burialPlace wdt:P131 ?city. }
+            OPTIONAL { ?person p:P119 ?stmt. ?stmt pq:P625 ?coord2. }
+            BIND(COALESCE(?coord2, ?coord1) AS ?coord)
+            OPTIONAL { ?person wdt:P569 ?birth. }
+            OPTIONAL { ?person wdt:P570 ?death. }
+            OPTIONAL {
+              ?article schema:about ?person;
+                       schema:isPartOf <https://fr.wikipedia.org/>.
+            }
+            SERVICE wikibase:label {
+              bd:serviceParam wikibase:language "fr,en".
+              ?person rdfs:label ?personLabel.
+              ?person schema:description ?personDescription.
+              ?burialPlace rdfs:label ?burialPlaceLabel.
+              ?city rdfs:label ?cityLabel.
+            }
+          }
+          LIMIT 40
+        `;
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 7000);
+        try {
+            const res = await fetch(`${endpoint}?format=json&query=${encodeURIComponent(sparql)}`, {
+                headers: { "Accept": "application/sparql-results+json" },
+                signal: controller.signal
+            });
+            clearTimeout(timer);
+            if (!res.ok) return [];
+            const data = await res.json();
+            const seen = new Set();
+            const out = [];
+            for (const b of (data.results?.bindings || [])) {
+                const name = b.personLabel?.value || "";
+                if (!name || /^Q\d+$/.test(name) || seen.has(name)) continue;
+                seen.add(name);
+                let lat = center.lat, lon = center.lon;
+                const m = (b.coord?.value || "").match(/Point\(([\-\d.]+)\s+([\-\d.]+)\)/i);
+                if (m) { lon = parseFloat(m[1]); lat = parseFloat(m[2]); }
+                const by = (b.birth?.value || "").match(/^([+-]?\d{4})/)?.[1]?.replace(/^\+/, "") || "";
+                const dy = (b.death?.value || "").match(/^([+-]?\d{4})/)?.[1]?.replace(/^\+/, "") || "";
+                const dates = (by || dy) ? ` (${by || "?"} - ${dy || "?"})` : "";
+                const cimetiere = b.burialPlaceLabel?.value || "";
+                const commune = b.cityLabel?.value || "";
+                const desc = b.personDescription?.value || "";
+                const wiki = b.article?.value || "";
+                out.push({
+                    isResto: false,
+                    name: `⚰️ ${name}${dates}`,
+                    lat,
+                    lon,
+                    dist: distanceMetres(center.lat, center.lon, lat, lon),
+                    desc: [desc, cimetiere ? `Lieu : ${cimetiere}` : ""].filter(Boolean).join(" • "),
+                    openingHours: "",
+                    phone: "",
+                    website: wiki,
+                    city: commune
+                });
+            }
+            return out;
+        } catch {
+            clearTimeout(timer);
+            return [];
+        }
+    }
+
+    async function rechercherCarteDirecte() {
+        const container = document.getElementById("resultsContainer");
+        const countBadge = document.getElementById("resultsCount");
+        const titleEl = document.getElementById("resultsTitle");
+        const rayon = parseInt(document.getElementById("rayon").value, 10);
+        const rayonKm = rayon / 1000;
+        const criteres = document.getElementById("criteres").value.trim();
+        const envie = document.getElementById("envie").value.trim();
+        const lieuLabel = document.getElementById("ville").value.trim() || "position GPS";
+        const themeObj = THEMES[themeActif] || THEMES.all;
+
+        genererPrompt();
+        afficherRechercheEnCours("🔄 Recherche en cours… interrogation des serveurs gratuits autour de toi");
+
+        try {
+            const center = await resoudreCoordonnees();
+            const motsCriteres = criteres.toLowerCase().split(/[\s,;/]+/).filter(m => m.length >= 3);
+
+            if (modeActif === "resto") {
+                const query = `[out:json][timeout:8];(node["amenity"~"restaurant|fast_food"](around:${rayon},${center.lat},${center.lon});way["amenity"~"restaurant|fast_food"](around:${rayon},${center.lat},${center.lon}););out center 80 tags;`;
+                const resOverpass = await interrogerOverpassAvecSecours(query, container);
+                let elements = [];
+
+                if (resOverpass.ok) {
+                    const seen = new Set();
+                    elements = (resOverpass.data.elements || [])
+                        .map(el => {
+                            const lat = el.lat ?? el.center?.lat;
+                            const lon = el.lon ?? el.center?.lon;
+                            const tags = el.tags || {};
+                            if (!lat || !lon || !tags.name) return null;
+                            const key = tags.name.toLowerCase().trim() + "_" + lat.toFixed(3);
+                            if (seen.has(key)) return null;
+                            seen.add(key);
+
+                            return {
+                                isResto: true,
+                                name: tags.name,
+                                lat,
+                                lon,
+                                dist: distanceMetres(center.lat, center.lon, lat, lon),
+                                cuisine: tags.cuisine || "",
+                                openingHours: tags.opening_hours || "",
+                                phone: tags.phone || tags["contact:phone"] || "",
+                                website: tags.website || tags["contact:website"] || "",
+                                adresse: [tags["addr:housenumber"], tags["addr:street"], tags["addr:city"]].filter(Boolean).join(" "),
+                                tags
+                            };
+                        })
+                        .filter(Boolean)
+                        .filter(r => correspondEnvie(r.tags, envie));
+                } else {
+                    elements = await rechercherViaServeursSecoursNominatimPhoton(center, rayon, ["restaurant", "brasserie", "pizzeria"], container);
+                }
+
+                elements = elements
+                    .filter(item => {
+                        if (motsCriteres.length === 0) return true;
+                        const full = `${item.name} ${item.cuisine || ""} ${item.adresse || ""}`.toLowerCase();
+                        return motsCriteres.some(m => full.includes(m));
+                    })
+                    .sort((a, b) => a.dist - b.dist);
+
+                countBadge.textContent = elements.length;
+                titleEl.textContent = `Restaurants — ${lieuLabel}`;
+
+                mettreAJourCarteTheme(center, elements, rayon, `Restaurants (${envie || "toutes envies"})`, lieuLabel);
+                if (elements.length === 0) {
+                    container.innerHTML = `<div class="empty-state">Aucun restaurant trouvé sur la carte avec ces filtres dans un rayon de ${rayonKm} km.<br><br>👉 Clique sur <strong>« 🔎 DÉTECTER LES PÉPITES GASTRONOMIQUES »</strong> pour une enquête web approfondie !</div>`;
+                    return;
+                }
+
+                container.innerHTML = elements.slice(0, 30).map(r => {
+                    const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(r.name + " " + (r.adresse || lieuLabel))}`;
+                    const telClean = (r.phone || "").replace(/\s+/g, "");
+                    return `
+                        <article class="place-card">
+                            <div class="place-top">
+                                <h3 class="place-name">${escapeHtml(r.name)}</h3>
+                                <span class="place-dist">+${(r.dist / 1000).toFixed(1)} km</span>
+                            </div>
+                            ${r.cuisine ? `<span class="place-tag resto-badge">🍴 ${escapeHtml(r.cuisine.replaceAll(";", ", "))}</span>` : `<span class="place-tag resto-badge">🍽️ Restaurant</span>`}
+                            <div class="place-meta">
+                                ${r.adresse ? `<div>📍 ${escapeHtml(r.adresse)}</div>` : ""}
+                                ${r.openingHours ? `<div>🕒 ${escapeHtml(r.openingHours)}</div>` : ""}
+                            </div>
+                            <div class="place-links">
+                                <button type="button" class="btn-focus-map" onclick="zoomerSurLieuCarte(${r.lat}, ${r.lon}, '${escapeHtml(r.name.replace(/'/g, "\\'"))}')">📍 Centrer carte</button>
+                                <a href="${mapsUrl}" target="_blank" rel="noopener">🗺️ Itinéraire / Maps</a>
+                                ${telClean ? `<a href="tel:${escapeHtml(telClean)}">📞 ${escapeHtml(r.phone)}</a>` : ""}
+                                ${r.website ? `<a href="${escapeAttr(r.website)}" target="_blank" rel="noopener">🌐 Site web</a>` : ""}
+                            </div>
+                        </article>
+                    `;
+                }).join("");
+            } else if (modeActif === "sleep") {
+                const envieDormir = document.getElementById("envieDormir").value.trim();
+                const query = `[out:json][timeout:8];(nwr(around:${rayon},${center.lat},${center.lon})["tourism"~"hotel|motel|guest_house|chalet|apartment|hostel|camp_site|caravan_site"]["name"];nwr(around:${rayon},${center.lat},${center.lon})["name"~"hôtel|hotel|gîte|gite|chambre d.hôtes|camping",i];);out center 90 tags;`;
+                const resOverpass = await interrogerOverpassAvecSecours(query, container);
+                let elements = [];
+
+                if (resOverpass.ok) {
+                    const seen = new Set();
+                    elements = (resOverpass.data.elements || [])
+                        .map(el => {
+                            const lat = el.lat ?? el.center?.lat;
+                            const lon = el.lon ?? el.center?.lon;
+                            const tags = el.tags || {};
+                            const name = tags["name:fr"] || tags.name;
+                            if (!lat || !lon || !name) return null;
+                            const key = name.toLowerCase().trim() + "_" + lat.toFixed(3);
+                            if (seen.has(key)) return null;
+                            seen.add(key);
+
+                            const gamme = estimerGammePrixHebergement(tags);
+                            return {
+                                name,
+                                lat,
+                                lon,
+                                dist: distanceMetres(center.lat, center.lon, lat, lon),
+                                gamme,
+                                stars: tags.stars || "",
+                                phone: tags.phone || tags["contact:phone"] || "",
+                                website: tags.website || tags["contact:website"] || "",
+                                adresse: [tags["addr:housenumber"], tags["addr:street"], tags["addr:city"]].filter(Boolean).join(" "),
+                                tags
+                            };
+                        })
+                        .filter(Boolean)
+                        .filter(h => correspondHebergement(h.tags, envieDormir));
+                } else {
+                    const fallbackSleep = await rechercherViaServeursSecoursNominatimPhoton(center, rayon, ["hôtel", "camping", "gîte"], container);
+                    elements = fallbackSleep.map(item => ({
+                        ...item,
+                        gamme: { rang: 5, badge: "€€ • Hébergement", labelType: "Hébergement" }
+                    }));
+                }
+
+                elements = elements
+                    .filter(item => {
+                        if (motsCriteres.length === 0) return true;
+                        const full = `${item.name} ${item.gamme.labelType} ${item.adresse}`.toLowerCase();
+                        return motsCriteres.some(m => full.includes(m));
+                    })
+                    .sort((a, b) => (a.gamme.rang - b.gamme.rang) || (a.dist - b.dist));
+
+                countBadge.textContent = elements.length;
+                titleEl.textContent = `Hébergements (du - cher au + cher) — ${lieuLabel}`;
+
+                mettreAJourCarteTheme(center, elements, rayon, `Hébergements (${envieDormir || "tous"})`, lieuLabel);
+                if (elements.length === 0) {
+                    container.innerHTML = `<div class="empty-state">Aucun hébergement trouvé sur la carte avec ces filtres dans un rayon de ${rayonKm} km.<br><br>👉 Clique sur <strong>« 💶🛏️ HÔTELS, GÎTES & HÉBERGEMENTS — DU MOINS CHER AU PLUS CHER »</strong> pour obtenir les tarifs réels et disponibilités !</div>`;
+                    return;
+                }
+
+                container.innerHTML = elements.slice(0, 35).map(h => {
+                    const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(h.name + " " + (h.adresse || lieuLabel))}`;
+                    const tarifsUrl = `https://www.google.com/search?q=${encodeURIComponent(h.name + " " + (h.adresse || lieuLabel) + " tarif nuit réservation")}`;
+                    const telClean = (h.phone || "").replace(/\s+/g, "");
+                    return `
+                        <article class="place-card">
+                            <div class="place-top">
+                                <h3 class="place-name">${escapeHtml(h.name)}</h3>
+                                <span class="place-dist">+${(h.dist / 1000).toFixed(1)} km</span>
+                            </div>
+                            <span class="place-tag sleep-badge">${escapeHtml(h.gamme.badge)}</span>
+                            <div class="place-meta">
+                                ${h.adresse ? `<div>📍 ${escapeHtml(h.adresse)}</div>` : ""}
+                            </div>
+                            <div class="place-links">
+                                <button type="button" class="btn-focus-map" onclick="zoomerSurLieuCarte(${h.lat}, ${h.lon}, '${escapeHtml(h.name.replace(/'/g, "\\'"))}')">📍 Centrer carte</button>
+                                <a href="${mapsUrl}" target="_blank" rel="noopener">🗺️ Itinéraire / Maps</a>
+                                <a href="${tarifsUrl}" target="_blank" rel="noopener">💶 Voir tarifs &amp; dispos</a>
+                                ${telClean ? `<a href="tel:${escapeHtml(telClean)}">📞 ${escapeHtml(h.phone)}</a>` : ""}
+                                ${h.website ? `<a href="${escapeAttr(h.website)}" target="_blank" rel="noopener">🌐 Site web</a>` : ""}
+                            </div>
+                        </article>
+                    `;
+                }).join("");
+            } else {
+                let rawOsm = themeObj.osm
+                    .replaceAll("{R}", String(rayon))
+                    .replaceAll("{LAT}", String(center.lat))
+                    .replaceAll("{LON}", String(center.lon));
+
+                if (motsCriteres.length > 0 && themeActif === "all") {
+                    const regexMot = motsCriteres.map(m => m.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
+                    rawOsm = `nwr(around:${rayon},${center.lat},${center.lon})["tourism"]["name"~"${regexMot}",i];` +
+                             `nwr(around:${rayon},${center.lat},${center.lon})["historic"]["name"~"${regexMot}",i];` +
+                             `nwr(around:${rayon},${center.lat},${center.lon})["natural"]["name"~"${regexMot}",i];` +
+                             `nwr(around:${rayon},${center.lat},${center.lon})["leisure"]["name"~"${regexMot}",i];` +
+                             `nwr(around:${rayon},${center.lat},${center.lon})["man_made"]["name"~"${regexMot}",i];`;
+                }
+                const query = `[out:json][timeout:8];(${rawOsm});out center 80 tags;`;
+
+                const resOverpass = await interrogerOverpassAvecSecours(query, container);
+                const wdBurials = (themeActif === "famous_burials") ? await interrogerWikidataSepultures(center, rayonKm) : [];
+
+                let elements = [];
+                if (resOverpass.ok) {
+                    const seen = new Set();
+                    elements = (resOverpass.data.elements || [])
+                        .map(el => {
+                            const lat = el.lat ?? el.center?.lat;
+                            const lon = el.lon ?? el.center?.lon;
+                            const tags = el.tags || {};
+                            if (estCommerceHorsSujet(tags, themeActif)) return null;
+                            const name = tags["name:fr"] || tags.name || tags.brand || (themeActif === "picnic" ? "Aire de pique-nique" : "");
+                            if (!lat || !lon || !name) return null;
+                            const key = name.toLowerCase().trim() + "_" + lat.toFixed(3);
+                            if (seen.has(key)) return null;
+                            seen.add(key);
+
+                            return {
+                                isResto: false,
+                                name,
+                                lat,
+                                lon,
+                                dist: distanceMetres(center.lat, center.lon, lat, lon),
+                                desc: tags["description:fr"] || tags.description || tags.note || tags.brand || "",
+                                openingHours: tags.opening_hours || tags["market:days"] || "",
+                                phone: tags.phone || tags["contact:phone"] || "",
+                                website: tags.website || tags["contact:website"] || "",
+                                city: tags["addr:city"] || ""
+                            };
+                        })
+                        .filter(Boolean);
+                } else if (themeActif !== "famous_burials") {
+                    elements = await rechercherViaServeursSecoursNominatimPhoton(center, rayon, themeObj.nominatimQueries, container);
+                }
+
+                elements = elements
+                    .concat(wdBurials)
+                    .filter(item => {
+                        if (motsCriteres.length === 0) return true;
+                        const full = `${item.name} ${item.desc} ${item.city}`.toLowerCase();
+                        return motsCriteres.some(m => full.includes(m));
+                    })
+                    .sort((a, b) => a.dist - b.dist);
+
+                countBadge.textContent = elements.length;
+                titleEl.textContent = `${themeObj.label} — ${lieuLabel}`;
+
+                mettreAJourCarteTheme(center, elements, rayon, themeObj.label, lieuLabel);
+
+                if (elements.length === 0) {
+                    container.innerHTML = `<div class="empty-state">Aucun lieu correspondant n'a été trouvé dans les données cartographiques pour « <strong>${escapeHtml(themeObj.label)}</strong> » dans un rayon de ${rayonKm} km. Aucun résultat fictif n'est affiché. Essaie un rayon plus large ou clique sur <strong>« 🔎 DÉTECTER LES PÉPITES DU THÈME CHOISI »</strong>.</div>`;
+                    return;
+                }
+
+                container.innerHTML = elements.slice(0, 35).map(r => {
+                    const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(r.name + " " + (r.city || lieuLabel))}`;
+                    const webUrl = `https://www.google.com/search?q=${encodeURIComponent(r.name + " " + (r.city || lieuLabel) + " horaires avis")}`;
+                    const telClean = (r.phone || "").replace(/\s+/g, "");
+                    return `
+                        <article class="place-card">
+                            <div class="place-top">
+                                <h3 class="place-name">${obtenirIconePourCarte()} ${escapeHtml(r.name)}</h3>
+                                <span class="place-dist">+${(r.dist / 1000).toFixed(1)} km</span>
+                            </div>
+                            <span class="place-tag">${escapeHtml(themeObj.label)}</span>
+                            <div class="place-meta">
+                                ${r.city ? `<div>📍 Commune : ${escapeHtml(r.city)}</div>` : ""}
+                                ${r.desc ? `<div>ℹ️ ${escapeHtml(r.desc)}</div>` : ""}
+                                ${r.openingHours ? `<div>🕒 Horaires : ${escapeHtml(r.openingHours)}</div>` : ""}
+                            </div>
+                            <div class="place-links">
+                                <button type="button" class="btn-focus-map" onclick="zoomerSurLieuCarte(${r.lat}, ${r.lon}, '${escapeHtml(r.name.replace(/'/g, "\\'"))}')">📍 Centrer carte</button>
+                                <a href="${mapsUrl}" target="_blank" rel="noopener">🗺️ Itinéraire / Maps</a>
+                                <a href="${webUrl}" target="_blank" rel="noopener">🔍 Infos &amp; horaires</a>
+                                ${telClean ? `<a href="tel:${escapeHtml(telClean)}">📞 ${escapeHtml(r.phone)}</a>` : ""}
+                                ${r.website ? `<a href="${escapeAttr(r.website)}" target="_blank" rel="noopener">🌐 Site web</a>` : ""}
+                            </div>
+                        </article>
+                    `;
+                }).join("");
+            }
+        } catch (err) {
+            if (err.message && (err.message.includes("Merci d'indiquer") || err.message.includes("Lieu introuvable"))) {
+                countBadge.textContent = "0";
+                container.innerHTML = `<div class="empty-state">⚠️ ${escapeHtml(err.message)}</div>`;
+            } else {
+                countBadge.textContent = "0";
+                titleEl.textContent = `${themeObj.label} — ${lieuLabel}`;
+                if (coordsActuelles) mettreAJourCarteTheme(coordsActuelles, [], rayon, themeObj.label, lieuLabel);
+                container.innerHTML = `<div class="empty-state">⚠️ Les serveurs de recherche ne répondent pas pour le moment. Aucun lieu de remplacement ne sera inventé. Vérifie ta connexion puis relance la recherche dans quelques instants.<br><button type="button" class="cv-retry" onclick="rechercherCarteDirecte()">🔄 Réessayer</button></div>`;
+            }
+        } finally {
+            nettoyerIndicateursOnglets();
+            effacerCriteres(false);
+        }
+    }
+
+    function genererPrompt() {
+        const ville = document.getElementById("ville").value.trim();
+        const rayonKm = parseInt(document.getElementById("rayon").value, 10) / 1000;
+        const moment = document.getElementById("moment").value;
+        const accesBudget = document.getElementById("accesBudget").value;
+        const criteres = document.getElementById("criteres").value.trim();
+        const envie = document.getElementById("envie").value.trim();
+        const themeObj = THEMES[themeActif] || THEMES.all;
+
+        let lieuTexte = ville ? `autour de ${ville} (rayon de ${rayonKm} km)` : `autour de ma position GPS (rayon de ${rayonKm} km)`;
+        if (coordsActuelles) {
+            lieuTexte += ` [${coordsActuelles.lat.toFixed(5)}, ${coordsActuelles.lon.toFixed(5)}]`;
+        }
+        const criteresTexte = criteres ? `\nPrécisions : ${criteres}.` : "";
+
+        if (modeActif === "resto") {
+            const envieTexte = envie ? `Envie : ${envie}.` : "Toutes cuisines, privilégie les bonnes tables locales.";
+            document.getElementById("promptResult").value =
+`Recherche des restaurants ${lieuTexte}, ${moment}, ${accesBudget}.
+${envieTexte}${criteresTexte}
+Classe les résultats du plus proche au plus éloigné avec spécialité, budget, adresse et avis.`;
+        } else if (modeActif === "sleep") {
+            const envieDormir = document.getElementById("envieDormir").value.trim();
+            const typeTexte = envieDormir ? `Type d'hébergement souhaité : ${envieDormir}.` : "Tous types : hôtels économiques, hôtels classiques, gîtes, chambres d'hôtes, meublés ou campings.";
+            document.getElementById("promptResult").value =
+`Recherche des hébergements pour dormir (hôtels, gîtes, chambres d'hôtes, campings) ${lieuTexte}, ${moment}, ${accesBudget}.
+${typeTexte}${criteresTexte}
+IMPÉRATIF : Classe les résultats STRICTEMENT DU BON MARCHÉ AU PLUS CHER (par tarif estimé ou constaté par nuit, croissant), avec distance en km, tarif indicatif, adresse, avis et lien Google Maps.`;
+        } else if (modeActif === "combo") {
+            const envieTexte = envie ? ` et une bonne table (${envie})` : " et une bonne table locale à proximité";
+            document.getElementById("promptResult").value =
+`Organise une sortie ${lieuTexte} combinant ${themeObj.promptDesc}${envieTexte}, ${moment}, ${accesBudget}.${criteresTexte}
+Classe les propositions de la plus proche à la plus éloignée avec distances, horaires et liens Google Maps.`;
+        } else {
+            document.getElementById("promptResult").value =
+`Recherche ${themeObj.promptDesc} ${lieuTexte}, ${moment}, ${accesBudget}.${criteresTexte}
+Classe les résultats du plus proche au plus éloigné avec la distance en km, l'adresse précise, l'intérêt du lieu et les horaires/tarifs si applicables.`;
+        }
+    }
+
+    function construirePromptEnqueteTheme() {
+        const ville = document.getElementById("ville").value.trim();
+        const rayonKm = parseInt(document.getElementById("rayon").value, 10) / 1000;
+        const contexte = document.getElementById("moment").value;
+        const acces = document.getElementById("accesBudget").value;
+        const criteres = document.getElementById("criteres").value.trim();
+        const themeObj = THEMES[themeActif] || THEMES.all;
+
+        let localisation = ville ? `Lieu de départ : ${ville}.` : "Lieu de départ : ma position GPS actuelle.";
+        if (coordsActuelles) {
+            localisation += `\nCoordonnées GPS précises : latitude ${coordsActuelles.lat.toFixed(6)}, longitude ${coordsActuelles.lon.toFixed(6)}. Utilise ces coordonnées comme point de départ réel pour calculer les distances.`;
+        }
+        const details = criteres ? `\nCritères ou mots-clés complémentaires : ${criteres}.` : "";
+
+        return `Agis comme un guide local indépendant, historien passionné et enquêteur de terrain spécialisé dans la découverte du patrimoine, de la nature, des bons plans et des curiosités locales.
+
+THÈME RECHERCHÉ : ${themeObj.label.toUpperCase()}
+Cible : ${themeObj.promptDesc}.
+${localisation}
+Rayon maximum : ${rayonKm} km autour du point de départ. Ne propose aucun lieu au-delà de ce rayon.
+Contexte de sortie : ${contexte}.
+Condition d'accès / budget : ${acces}.${details}
+
+Classe TOUS les lieux retenus du PLUS PROCHE AU PLUS ÉLOIGNÉ depuis le point de départ avec la distance en kilomètres (+X.X km), adresse précise, lien Google Maps et informations pratiques vérifiées sans rien inventer. Réponds en français.`;
+    }
+
+    function construirePromptInsolite() {
+        const ville = document.getElementById("ville").value.trim();
+        const rayonKm = parseInt(document.getElementById("rayon").value, 10) / 1000;
+        const criteres = document.getElementById("criteres").value.trim();
+        const themeObj = THEMES[themeActif] || THEMES.all;
+        let localisation = ville ? `Point de départ : ${ville}.` : "Point de départ : ma position GPS actuelle.";
+        if (coordsActuelles) localisation += `\nCoordonnées GPS : ${coordsActuelles.lat.toFixed(6)}, ${coordsActuelles.lon.toFixed(6)}.`;
+        return `Agis comme un chasseur de curiosités et spécialiste de la France insolite et secrète.\n\n${localisation}\nRayon maximum : ${rayonKm} km.\nFocus : ${themeObj.label}${criteres ? " (" + criteres + ")" : ""}.\nClasse les trouvailles du PLUS PROCHE AU PLUS ÉLOIGNÉ (+X.X km), explique l'histoire de chaque lieu et ajoute un lien Google Maps. Réponds en français.`;
+    }
+
+    function construirePromptPatrimoinePratique() {
+        const ville = document.getElementById("ville").value.trim();
+        const rayonKm = parseInt(document.getElementById("rayon").value, 10) / 1000;
+        const contexte = document.getElementById("moment").value;
+        const themeObj = THEMES[themeActif] || THEMES.all;
+        let localisation = ville ? `Point de départ : ${ville}.` : "Point de départ : ma position GPS actuelle.";
+        if (coordsActuelles) localisation += `\nCoordonnées GPS : ${coordsActuelles.lat.toFixed(6)}, ${coordsActuelles.lon.toFixed(6)}.`;
+        return `Agis comme un conseiller d'office de tourisme local.\n\n${localisation}\nRayon maximum : ${rayonKm} km.\nMoment : ${contexte}.\nThème : ${themeObj.label}.\nClasse les sites du PLUS PROCHE AU PLUS ÉLOIGNÉ (+X.X km) avec horaires vérifiés, adresse et lien Google Maps. Réponds en français.`;
+    }
+
+    function construirePromptPepitesResto() {
+        const ville = document.getElementById("ville").value.trim();
+        const rayonKm = parseInt(document.getElementById("rayon").value, 10) / 1000;
+        const moment = document.getElementById("moment").value;
+        const budget = document.getElementById("accesBudget").value;
+        const envie = document.getElementById("envie").value.trim();
+        let localisation = ville ? `Lieu de recherche : ${ville}.` : "Lieu de recherche : ma position GPS actuelle.";
+        if (coordsActuelles) localisation += `\nCoordonnées GPS : ${coordsActuelles.lat.toFixed(6)}, ${coordsActuelles.lon.toFixed(6)}.`;
+        return `Enquête gastronomique autour de : ${localisation}\nRayon : ${rayonKm} km | Moment : ${moment} | Budget : ${budget} | Envie : ${envie || "toutes cuisines"}.\nClasse du PLUS PROCHE AU PLUS ÉLOIGNÉ (+X.X km) avec avis vérifiés et lien Google Maps. Réponds en français.`;
+    }
+
+    function construirePromptPlatDuJour() {
+        const ville = document.getElementById("ville").value.trim();
+        const rayonKm = parseInt(document.getElementById("rayon").value, 10) / 1000;
+        let localisation = ville ? `Lieu : ${ville}.` : "Lieu : position GPS.";
+        return `Restaurants proposant un PLAT DU JOUR le midi uniquement autour de ${localisation} (rayon ${rayonKm} km), classés du PLUS PROCHE AU PLUS ÉLOIGNÉ (+X.X km). Réponds en français.`;
+    }
+
+    function construirePromptVolonte() {
+        const ville = document.getElementById("ville").value.trim();
+        const rayonKm = Math.min(30, parseInt(document.getElementById("rayon").value, 10) / 1000);
+        let localisation = ville ? `Lieu : ${ville}.` : "Lieu : position GPS.";
+        return `Restaurants avec BUFFET / FORMULE À VOLONTÉ confirmée autour de ${localisation} (rayon ${rayonKm} km max), classés du PLUS PROCHE AU PLUS ÉLOIGNÉ (+X.X km). Réponds en français.`;
+    }
+
+    function construirePromptHebergementPrix() {
+        const ville = document.getElementById("ville").value.trim();
+        const rayonKm = parseInt(document.getElementById("rayon").value, 10) / 1000;
+        let localisation = ville ? `Lieu : ${ville}.` : "Lieu : position GPS.";
+        return `Hébergements (hôtels, gîtes, chambres d'hôtes, campings) autour de ${localisation} (rayon ${rayonKm} km) classés STRICTEMENT DU MOINS CHER AU PLUS CHER avec distance (+X.X km) et lien Google Maps. Réponds en français.`;
+    }
+
+    function construirePromptPepitesDormir() {
+        const ville = document.getElementById("ville").value.trim();
+        const rayonKm = parseInt(document.getElementById("rayon").value, 10) / 1000;
+        let localisation = ville ? `Lieu : ${ville}.` : "Lieu : position GPS.";
+        return `Pépites hébergements indépendants, gîtes et chambres d'hôtes autour de ${localisation} (rayon ${rayonKm} km) classés du moins cher au plus cher avec distance (+X.X km). Réponds en français.`;
+    }
+
+    function construirePromptEscapadeCombo() {
+        const ville = document.getElementById("ville").value.trim();
+        const rayonKm = parseInt(document.getElementById("rayon").value, 10) / 1000;
+        const themeObj = THEMES[themeActif] || THEMES.all;
+        let localisation = ville ? `Lieu : ${ville}.` : "Lieu : position GPS.";
+        return `Escapade Balade (${themeObj.label}) + Bonne table autour de ${localisation} (rayon ${rayonKm} km) classée du PLUS PROCHE AU PLUS ÉLOIGNÉ (+X.X km). Réponds en français.`;
+    }
+
+    function verifierLieuOuAlerter() {
+        const ville = document.getElementById("ville").value.trim();
+        if (!ville && !coordsActuelles) {
+            showToast("Indique une ville ou active d'abord le GPS 🎯");
+            document.getElementById("ville").focus();
+            return false;
+        }
+        return true;
+    }
+
+    function lancerEnquetePepites() {
+        if (!verifierLieuOuAlerter()) return;
+        const prompt = construirePromptEnqueteTheme();
+        document.getElementById("promptResult").value = prompt;
+        window.open("https://chatgpt.com/?q=" + encodeURIComponent(prompt), "_blank");
+        effacerCriteres(false);
+    }
+
+    function lancerChasseInsolite() {
+        if (!verifierLieuOuAlerter()) return;
+        const prompt = construirePromptInsolite();
+        document.getElementById("promptResult").value = prompt;
+        window.open("https://chatgpt.com/?q=" + encodeURIComponent(prompt), "_blank");
+        effacerCriteres(false);
+    }
+
+    function lancerEnquetePatrimoinePratique() {
+        if (!verifierLieuOuAlerter()) return;
+        const prompt = construirePromptPatrimoinePratique();
+        document.getElementById("promptResult").value = prompt;
+        window.open("https://chatgpt.com/?q=" + encodeURIComponent(prompt), "_blank");
+        effacerCriteres(false);
+    }
+
+    function lancerRecherchePepitesResto() {
+        if (!verifierLieuOuAlerter()) return;
+        const prompt = construirePromptPepitesResto();
+        document.getElementById("promptResult").value = prompt;
+        window.open("https://chatgpt.com/?q=" + encodeURIComponent(prompt), "_blank");
+        effacerCriteres(false);
+    }
+
+    function lancerRecherchePlatDuJour() {
+        if (!verifierLieuOuAlerter()) return;
+        const prompt = construirePromptPlatDuJour();
+        document.getElementById("promptResult").value = prompt;
+        window.open("https://chatgpt.com/?q=" + encodeURIComponent(prompt), "_blank");
+        effacerCriteres(false);
+    }
+
+    function lancerRechercheVolonte() {
+        if (!verifierLieuOuAlerter()) return;
+        const prompt = construirePromptVolonte();
+        document.getElementById("promptResult").value = prompt;
+        window.open("https://chatgpt.com/?q=" + encodeURIComponent(prompt), "_blank");
+        effacerCriteres(false);
+    }
+
+    function lancerRechercheHebergementPrix() {
+        if (!verifierLieuOuAlerter()) return;
+        const prompt = construirePromptHebergementPrix();
+        document.getElementById("promptResult").value = prompt;
+        window.open("https://chatgpt.com/?q=" + encodeURIComponent(prompt), "_blank");
+        effacerCriteres(false);
+    }
+
+    function lancerRecherchePepitesDormir() {
+        if (!verifierLieuOuAlerter()) return;
+        const prompt = construirePromptPepitesDormir();
+        document.getElementById("promptResult").value = prompt;
+        window.open("https://chatgpt.com/?q=" + encodeURIComponent(prompt), "_blank");
+        effacerCriteres(false);
+    }
+
+    function lancerEscapadeBaladeEtTable() {
+        if (!verifierLieuOuAlerter()) return;
+        const prompt = construirePromptEscapadeCombo();
+        document.getElementById("promptResult").value = prompt;
+        window.open("https://chatgpt.com/?q=" + encodeURIComponent(prompt), "_blank");
+        effacerCriteres(false);
+    }
+
+    function copierTexte(texte) {
+        if (navigator.clipboard && window.isSecureContext) {
+            navigator.clipboard.writeText(texte);
+        } else {
+            const ta = document.getElementById("promptResult");
+            ta.select();
+            document.execCommand("copy");
+        }
+    }
+
+    function lancerChatGPT() {
+        const prompt = document.getElementById("promptResult").value;
+        copierTexte(prompt);
+        window.open("https://chatgpt.com/?q=" + encodeURIComponent(prompt), "_blank");
+        effacerCriteres(false);
+    }
+
+    function lancerGemini() {
+        const prompt = document.getElementById("promptResult").value;
+        copierTexte(prompt);
+        showToast("📋 Prompt copié ! Colle-le dans Gemini.");
+        setTimeout(() => { window.open("https://gemini.google.com/app", "_blank"); effacerCriteres(false); }, 500);
+    }
+
+    function lancerGoogle() {
+        const ville = document.getElementById("ville").value.trim();
+        const criteres = document.getElementById("criteres").value.trim();
+        const envie = document.getElementById("envie").value.trim();
+        const themeObj = THEMES[themeActif] || THEMES.all;
+        const envieDormir = document.getElementById("envieDormir").value.trim();
+        const base = modeActif === "resto" ? `restaurant ${envie}` : (modeActif === "sleep" ? `hôtel gîte hébergement pas cher ${envieDormir}` : themeObj.label);
+        const q = `${base} ${criteres} ${ville}`.replace(/\s+/g, " ").trim();
+        window.open("https://www.google.com/search?q=" + encodeURIComponent(q), "_blank");
+        effacerCriteres(false);
+    }
+</script>
+</body>
+</html>
